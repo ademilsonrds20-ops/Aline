@@ -1,0 +1,186 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const AgendaApp()); }
+
+const gold = Color(0xFFC7A878);
+const dark = Color(0xFF101114);
+const panel = Color(0xFF1B1D22);
+const muted = Color(0xFF9A9BA3);
+
+class AgendaApp extends StatelessWidget {
+  const AgendaApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Agenda Aline', debugShowCheckedModeBanner: false,
+    theme: ThemeData(useMaterial3: true, brightness: Brightness.dark,
+      scaffoldBackgroundColor: dark,
+      colorScheme: const ColorScheme.dark(primary: gold, secondary: gold, surface: panel),
+      appBarTheme: const AppBarTheme(backgroundColor: dark, elevation: 0),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true, fillColor: panel,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+      )),
+    home: const AgendaHome(),
+  );
+}
+
+class Client {
+  Client(this.id, this.name, this.phone);
+  final String id, name, phone;
+  Map<String,dynamic> json() => {'id':id,'name':name,'phone':phone};
+  factory Client.from(Map<String,dynamic> j) => Client(j['id'],j['name'],j['phone'] ?? '');
+}
+class Service {
+  Service(this.id,this.name,this.price,this.minutes);
+  final String id,name; final double price; final int minutes;
+  Map<String,dynamic> json() => {'id':id,'name':name,'price':price,'minutes':minutes};
+  factory Service.from(Map<String,dynamic> j) => Service(j['id'],j['name'],(j['price'] as num).toDouble(),(j['minutes'] as num).toInt());
+}
+class Appointment {
+  Appointment(this.id,this.clientId,this.serviceId,this.date,this.time,this.price,{this.done=false});
+  final String id,clientId,serviceId,time; final DateTime date; final double price; bool done;
+  Map<String,dynamic> json() => {'id':id,'clientId':clientId,'serviceId':serviceId,'date':date.toIso8601String(),'time':time,'price':price,'done':done};
+  factory Appointment.from(Map<String,dynamic> j) => Appointment(j['id'],j['clientId'],j['serviceId'],DateTime.parse(j['date']),j['time'],(j['price'] as num).toDouble(),done:j['done'] ?? false);
+}
+
+class AgendaHome extends StatefulWidget {
+  const AgendaHome({super.key});
+  @override State<AgendaHome> createState() => _AgendaHomeState();
+}
+class _AgendaHomeState extends State<AgendaHome> {
+  int page=0; bool loading=true; DateTime day=DateTime.now();
+  List<Client> clients=[]; List<Service> services=[]; List<Appointment> appointments=[];
+  @override void initState(){super.initState(); load();}
+  Future<void> load() async {
+    final p=await SharedPreferences.getInstance();
+    try {
+      clients=(jsonDecode(p.getString('clients') ?? '[]') as List).map((e)=>Client.from(Map<String,dynamic>.from(e))).toList();
+      services=(jsonDecode(p.getString('services') ?? '[]') as List).map((e)=>Service.from(Map<String,dynamic>.from(e))).toList();
+      appointments=(jsonDecode(p.getString('appointments') ?? '[]') as List).map((e)=>Appointment.from(Map<String,dynamic>.from(e))).toList();
+    } catch (_) { clients=[]; services=[]; appointments=[]; }
+    if(mounted)setState(()=>loading=false);
+  }
+  Future<void> save() async {
+    final p=await SharedPreferences.getInstance();
+    await p.setString('clients',jsonEncode(clients.map((e)=>e.json()).toList()));
+    await p.setString('services',jsonEncode(services.map((e)=>e.json()).toList()));
+    await p.setString('appointments',jsonEncode(appointments.map((e)=>e.json()).toList()));
+  }
+  String cash(double n)=>'R\$ '+n.toStringAsFixed(2).replaceAll('.',',');
+  String dateText(DateTime d)=>d.day.toString().padLeft(2,'0')+'/'+d.month.toString().padLeft(2,'0')+'/'+d.year.toString();
+  String client(String id){for(final c in clients){if(c.id==id)return c.name;}return 'Cliente';}
+  String service(String id){for(final s in services){if(s.id==id)return s.name;}return 'Serviço';}
+  List<Appointment> get daily {
+    final a=appointments.where((e)=>e.date.year==day.year&&e.date.month==day.month&&e.date.day==day.day).toList();
+    a.sort((x,y)=>x.time.compareTo(y.time)); return a;
+  }
+  void msg(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
+
+  Future<void> addClient() async {
+    final n=TextEditingController(), p=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Nova cliente'),content:Column(mainAxisSize:MainAxisSize.min,children:[
+      TextField(controller:n,decoration:const InputDecoration(labelText:'Nome completo')),
+      const SizedBox(height:12),TextField(controller:p,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefone / WhatsApp')),
+    ]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar'))]));
+    if(ok==true&&n.text.trim().isNotEmpty){setState(()=>clients.add(Client(DateTime.now().microsecondsSinceEpoch.toString(),n.text.trim(),p.text.trim())));await save();}
+  }
+  Future<void> addService() async {
+    final n=TextEditingController(), p=TextEditingController(), m=TextEditingController(text:'60');
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Novo serviço'),content:Column(mainAxisSize:MainAxisSize.min,children:[
+      TextField(controller:n,decoration:const InputDecoration(labelText:'Nome do serviço')),
+      const SizedBox(height:12),TextField(controller:p,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Preço em reais')),
+      const SizedBox(height:12),TextField(controller:m,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Duração em minutos')),
+    ]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar'))]));
+    final price=double.tryParse(p.text.replaceAll(',','.')); final mins=int.tryParse(m.text);
+    if(ok==true&&n.text.trim().isNotEmpty&&price!=null&&mins!=null&&mins>0){setState(()=>services.add(Service(DateTime.now().microsecondsSinceEpoch.toString(),n.text.trim(),price,mins)));await save();}
+  }
+  Future<void> addAppointment() async {
+    if(clients.isEmpty||services.isEmpty){msg('Cadastre uma cliente e um serviço antes de agendar.');return;}
+    Client selectedClient=clients.first; Service selectedService=services.first;
+    DateTime selectedDate=day; TimeOfDay selectedTime=TimeOfDay.now();
+    final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+      title:const Text('Novo agendamento'),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        DropdownButtonFormField<Client>(value:selectedClient,isExpanded:true,decoration:const InputDecoration(labelText:'Cliente'),items:clients.map((e)=>DropdownMenuItem(value:e,child:Text(e.name))).toList(),onChanged:(v){if(v!=null)refresh(()=>selectedClient=v);}),
+        const SizedBox(height:12),
+        DropdownButtonFormField<Service>(value:selectedService,isExpanded:true,decoration:const InputDecoration(labelText:'Serviço'),items:services.map((e)=>DropdownMenuItem(value:e,child:Text(e.name+' • '+cash(e.price)))).toList(),onChanged:(v){if(v!=null)refresh(()=>selectedService=v);}),
+        ListTile(contentPadding:EdgeInsets.zero,title:const Text('Data'),subtitle:Text(dateText(selectedDate)),trailing:const Icon(Icons.calendar_month,color:gold),onTap:()async{final d=await showDatePicker(context:c,initialDate:selectedDate,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)refresh(()=>selectedDate=d);}),
+        ListTile(contentPadding:EdgeInsets.zero,title:const Text('Horário'),subtitle:Text(selectedTime.format(c)),trailing:const Icon(Icons.schedule,color:gold),onTap:()async{final t=await showTimePicker(context:c,initialTime:selectedTime);if(t!=null)refresh(()=>selectedTime=t);}),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Agendar'))],
+    )));
+    if(ok==true){final d=DateTime(selectedDate.year,selectedDate.month,selectedDate.day);setState((){day=d;appointments.add(Appointment(DateTime.now().microsecondsSinceEpoch.toString(),selectedClient.id,selectedService.id,d,selectedTime.hour.toString().padLeft(2,'0')+':'+selectedTime.minute.toString().padLeft(2,'0'),selectedService.price));});await save();}
+  }
+  Future<void> toggle(Appointment a) async {setState(()=>a.done=!a.done);await save();}
+  Future<void> delete(Appointment a) async {setState(()=>appointments.removeWhere((e)=>e.id==a.id));await save();}
+
+  @override Widget build(BuildContext context){
+    const titles=['Agenda','Clientes','Serviços','Financeiro'];
+    return Scaffold(
+      appBar:AppBar(title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Aline Massoterapeuta',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text(titles[page],style:const TextStyle(fontSize:12,color:muted))]),
+        actions:[if(page==0)IconButton(onPressed:()async{final d=await showDatePicker(context:context,initialDate:day,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)setState(()=>day=d);},icon:const Icon(Icons.calendar_month))]),
+      body:loading?const Center(child:CircularProgressIndicator(color:gold)):IndexedStack(index:page,children:[agenda(),clientsPage(),servicesPage(),financePage()]),
+      floatingActionButton:page<3?FloatingActionButton(backgroundColor:gold,foregroundColor:dark,onPressed:page==0?addAppointment:page==1?addClient:addService,child:const Icon(Icons.add)):null,
+      bottomNavigationBar:NavigationBar(backgroundColor:panel,selectedIndex:page,indicatorColor:gold.withOpacity(.18),onDestinationSelected:(i)=>setState(()=>page=i),destinations:const[
+        NavigationDestination(icon:Icon(Icons.calendar_today_outlined),label:'Agenda'),
+        NavigationDestination(icon:Icon(Icons.people_outline),label:'Clientes'),
+        NavigationDestination(icon:Icon(Icons.spa_outlined),label:'Serviços'),
+        NavigationDestination(icon:Icon(Icons.payments_outlined),label:'Financeiro'),
+      ]),
+    );
+  }
+
+  Widget agenda(){
+    final list=daily;
+    return ListView(padding:const EdgeInsets.fromLTRB(20,10,20,100),children:[
+      Container(padding:const EdgeInsets.all(21),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF302A22),Color(0xFF1C1D21)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.25))),
+        child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SEU ESPAÇO DE CUIDADO',style:TextStyle(color:gold,fontSize:10,letterSpacing:1.8)),SizedBox(height:9),Text('Organize seu dia\\ncom tranquilidade.',style:TextStyle(fontSize:23,fontWeight:FontWeight.w600,height:1.2))])),
+      const SizedBox(height:20),
+      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Agenda do dia',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),TextButton(onPressed:()=>setState(()=>day=DateTime.now()),child:const Text('Hoje'))]),
+      Row(children:[IconButton(onPressed:()=>setState(()=>day=day.subtract(const Duration(days:1))),icon:const Icon(Icons.chevron_left)),Expanded(child:Center(child:Text(dateText(day),style:const TextStyle(fontWeight:FontWeight.w600)))),IconButton(onPressed:()=>setState(()=>day=day.add(const Duration(days:1))),icon:const Icon(Icons.chevron_right))]),
+      Text(list.length.toString()+(list.length==1?' atendimento':' atendimentos'),style:const TextStyle(color:muted)),
+      const SizedBox(height:12),
+      if(list.isEmpty) empty(Icons.event_available,'Dia livre por aqui','Toque no botão + para adicionar um agendamento.')
+      else ...list.map((a)=>Container(margin:const EdgeInsets.only(bottom:11),padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFF303239))),child:Row(children:[
+        Container(width:4,height:60,decoration:BoxDecoration(color:a.done?Colors.greenAccent:gold,borderRadius:BorderRadius.circular(5))),
+        const SizedBox(width:13),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a.time,style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),const SizedBox(height:5),Text(cash(a.price),style:const TextStyle(color:muted,fontSize:12))]),
+        const SizedBox(width:15),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(client(a.clientId),style:const TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:4),Text(service(a.serviceId),style:const TextStyle(color:muted,fontSize:12)),if(a.done)const Text('Concluído',style:TextStyle(color:Colors.greenAccent,fontSize:11))])),
+        PopupMenuButton<String>(onSelected:(v){if(v=='done')toggle(a);if(v=='delete')delete(a);},itemBuilder:(_)=>[PopupMenuItem(value:'done',child:Text(a.done?'Reabrir':'Marcar concluído')),const PopupMenuItem(value:'delete',child:Text('Excluir'))]),
+      ]))),
+    ]);
+  }
+  Widget clientsPage()=>clients.isEmpty?empty(Icons.people_outline,'Nenhuma cliente cadastrada','Adicione suas clientes para organizar os atendimentos.'):ListView(padding:const EdgeInsets.all(20),children:[
+    Text(clients.length.toString()+' clientes cadastradas',style:const TextStyle(color:muted)),const SizedBox(height:12),
+    ...clients.map((c)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:Row(children:[
+      CircleAvatar(backgroundColor:gold.withOpacity(.15),foregroundColor:gold,child:Text(c.name[0].toUpperCase())),const SizedBox(width:13),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(c.name,style:const TextStyle(fontWeight:FontWeight.w600)),const SizedBox(height:4),Text(c.phone.isEmpty?'Sem telefone informado':c.phone,style:const TextStyle(color:muted,fontSize:12))])),
+    ]))),
+  ]);
+  Widget servicesPage()=>services.isEmpty?empty(Icons.spa_outlined,'Cadastre seus serviços','Informe o nome, o preço e a duração de cada atendimento.'):ListView(padding:const EdgeInsets.all(20),children:[
+    ...services.map((s)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:Row(children:[
+      const CircleAvatar(backgroundColor:Color(0x332A878),child:Icon(Icons.spa,color:gold)),const SizedBox(width:13),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(s.name,style:const TextStyle(fontWeight:FontWeight.w600)),Text(s.minutes.toString()+' minutos',style:const TextStyle(color:muted,fontSize:12))])),
+      Text(cash(s.price),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
+    ]))),
+  ]);
+  Widget financePage(){
+    final now=DateTime.now();final done=appointments.where((a)=>a.done&&a.date.year==now.year&&a.date.month==now.month).toList();
+    final total=done.fold<double>(0,(sum,a)=>sum+a.price);
+    final pending=appointments.where((a)=>!a.done&&!a.date.isBefore(DateTime(now.year,now.month,now.day))).length;
+    return ListView(padding:const EdgeInsets.all(20),children:[
+      Text('Resumo do mês',style:const TextStyle(color:muted)),const SizedBox(height:14),
+      Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(20),border:Border.all(color:gold.withOpacity(.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('FATURAMENTO REGISTRADO',style:TextStyle(color:muted,fontSize:10,letterSpacing:1.5)),const SizedBox(height:10),Text(cash(total),style:const TextStyle(fontSize:30,fontWeight:FontWeight.bold,color:gold)),Text(done.length.toString()+' atendimentos concluídos',style:const TextStyle(color:muted)),
+      ])),
+      const SizedBox(height:13),Row(children:[Expanded(child:stat('Agendados',pending.toString(),Icons.event_note)),const SizedBox(width:12),Expanded(child:stat('Clientes',clients.length.toString(),Icons.people_outline))]),
+      const SizedBox(height:20),const Text('Como funciona',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:8),
+      const Text('O faturamento considera os atendimentos marcados como concluídos neste mês. Na Agenda, abra o menu do atendimento e escolha “Marcar concluído”.',style:TextStyle(color:muted,height:1.5)),
+    ]);
+  }
+  Widget stat(String title,String value,IconData icon)=>Container(padding:const EdgeInsets.all(17),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,color:gold),const SizedBox(height:12),Text(value,style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),Text(title,style:const TextStyle(color:muted,fontSize:12))]));
+  Widget empty(IconData icon,String title,String subtitle)=>Center(child:Padding(padding:const EdgeInsets.all(30),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Icon(icon,size:52,color:gold),const SizedBox(height:16),Text(title,textAlign:TextAlign.center,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),const SizedBox(height:8),Text(subtitle,textAlign:TextAlign.center,style:const TextStyle(color:muted,height:1.5)),
+  ])));
+}
