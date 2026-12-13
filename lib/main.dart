@@ -181,7 +181,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         padding:const EdgeInsets.all(15),
         decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),
         child:Row(children:[
-          const CircleAvatar(backgroundColor:Color(0x332A878),child:Icon(Icons.check,color:gold)),
+          CircleAvatar(backgroundColor:gold.withOpacity(.13),child:const Icon(Icons.check,color:gold)),
           const SizedBox(width:12),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(client(a.clientId),style:const TextStyle(fontWeight:FontWeight.w600)),
