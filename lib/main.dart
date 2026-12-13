@@ -141,6 +141,29 @@ class _AgendaHomeState extends State<AgendaHome> {
       const SizedBox(height:20),
       Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Agenda do dia',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),TextButton(onPressed:()=>setState(()=>day=DateTime.now()),child:const Text('Hoje'))]),
       Row(children:[IconButton(onPressed:()=>setState(()=>day=day.subtract(const Duration(days:1))),icon:const Icon(Icons.chevron_left)),Expanded(child:Center(child:Text(dateText(day),style:const TextStyle(fontWeight:FontWeight.w600)))),IconButton(onPressed:()=>setState(()=>day=day.add(const Duration(days:1))),icon:const Icon(Icons.chevron_right))]),
+      Builder(builder:(context){
+        final start=day.subtract(Duration(days:day.weekday-1));
+        const labels=['SEG','TER','QUA','QUI','SEX','SÁB','DOM'];
+        return Row(children:List.generate(7,(i){
+          final d=start.add(Duration(days:i));
+          final selected=d.year==day.year&&d.month==day.month&&d.day==day.day;
+          final count=appointments.where((a)=>a.date.year==d.year&&a.date.month==d.month&&a.date.day==d.day).length;
+          return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),child:InkWell(
+            borderRadius:BorderRadius.circular(12),
+            onTap:()=>setState(()=>day=d),
+            child:Container(padding:const EdgeInsets.symmetric(vertical:10),decoration:BoxDecoration(color:selected?gold.withOpacity(.18):panel,borderRadius:BorderRadius.circular(12),border:selected?Border.all(color:gold):null),
+              child:Column(children:[
+                Text(labels[i],style:TextStyle(fontSize:9,color:selected?gold:muted,fontWeight:FontWeight.w600)),
+                const SizedBox(height:5),
+                Text(d.day.toString(),style:TextStyle(fontWeight:FontWeight.bold,color:selected?gold:Colors.white)),
+                const SizedBox(height:4),
+                Container(width:5,height:5,decoration:BoxDecoration(color:count>0?gold:Colors.transparent,shape:BoxShape.circle)),
+              ]),
+            ),
+          )));
+        }));
+      }),
+      const SizedBox(height:12),
       Text(list.length.toString()+(list.length==1?' atendimento':' atendimentos'),style:const TextStyle(color:muted)),
       const SizedBox(height:12),
       if(list.isEmpty) empty(Icons.event_available,'Dia livre por aqui','Toque no botão + para adicionar um agendamento.')
