@@ -117,16 +117,17 @@ class _AgendaHomeState extends State<AgendaHome> {
   Future<void> delete(Appointment a) async {setState(()=>appointments.removeWhere((e)=>e.id==a.id));await save();}
 
   @override Widget build(BuildContext context){
-    const titles=['Agenda','Clientes','Serviços','Financeiro'];
+    const titles=['Agenda','Clientes','Serviços','Histórico','Financeiro'];
     return Scaffold(
       appBar:AppBar(title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Aline Massoterapeuta',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text(titles[page],style:const TextStyle(fontSize:12,color:muted))]),
         actions:[if(page==0)IconButton(onPressed:()async{final d=await showDatePicker(context:context,initialDate:day,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)setState(()=>day=d);},icon:const Icon(Icons.calendar_month))]),
-      body:loading?const Center(child:CircularProgressIndicator(color:gold)):IndexedStack(index:page,children:[agenda(),clientsPage(),servicesPage(),financePage()]),
+      body:loading?const Center(child:CircularProgressIndicator(color:gold)):IndexedStack(index:page,children:[agenda(),clientsPage(),servicesPage(),historyPage(),financePage()]),
       floatingActionButton:page<3?FloatingActionButton(backgroundColor:gold,foregroundColor:dark,onPressed:page==0?addAppointment:page==1?addClient:addService,child:const Icon(Icons.add)):null,
       bottomNavigationBar:NavigationBar(backgroundColor:panel,selectedIndex:page,indicatorColor:gold.withOpacity(.18),onDestinationSelected:(i)=>setState(()=>page=i),destinations:const[
         NavigationDestination(icon:Icon(Icons.calendar_today_outlined),label:'Agenda'),
         NavigationDestination(icon:Icon(Icons.people_outline),label:'Clientes'),
         NavigationDestination(icon:Icon(Icons.spa_outlined),label:'Serviços'),
+        NavigationDestination(icon:Icon(Icons.history),label:'Histórico'),
         NavigationDestination(icon:Icon(Icons.payments_outlined),label:'Financeiro'),
       ]),
     );
@@ -160,11 +161,40 @@ class _AgendaHomeState extends State<AgendaHome> {
   ]);
   Widget servicesPage()=>services.isEmpty?empty(Icons.spa_outlined,'Cadastre seus serviços','Informe o nome, o preço e a duração de cada atendimento.'):ListView(padding:const EdgeInsets.all(20),children:[
     ...services.map((s)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:Row(children:[
-      const CircleAvatar(backgroundColor:Color(0x332A878),child:Icon(Icons.spa,color:gold)),const SizedBox(width:13),
+      CircleAvatar(backgroundColor:gold.withOpacity(.13),child:const Icon(Icons.spa,color:gold)),const SizedBox(width:13),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(s.name,style:const TextStyle(fontWeight:FontWeight.w600)),Text(s.minutes.toString()+' minutos',style:const TextStyle(color:muted,fontSize:12))])),
       Text(cash(s.price),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
     ]))),
   ]);
+  Widget historyPage(){
+    final list=appointments.where((a)=>a.done).toList();
+    list.sort((a,b){
+      final byDate=b.date.compareTo(a.date);
+      return byDate!=0?byDate:b.time.compareTo(a.time);
+    });
+    if(list.isEmpty)return empty(Icons.history,'Seu histórico aparecerá aqui','Quando marcar um atendimento como concluído, ele ficará registrado nesta tela.');
+    return ListView(padding:const EdgeInsets.all(20),children:[
+      Text(list.length.toString()+' atendimentos concluídos',style:const TextStyle(color:muted)),
+      const SizedBox(height:12),
+      ...list.map((a)=>Container(
+        margin:const EdgeInsets.only(bottom:10),
+        padding:const EdgeInsets.all(15),
+        decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),
+        child:Row(children:[
+          const CircleAvatar(backgroundColor:Color(0x332A878),child:Icon(Icons.check,color:gold)),
+          const SizedBox(width:12),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(client(a.clientId),style:const TextStyle(fontWeight:FontWeight.w600)),
+            const SizedBox(height:4),
+            Text(service(a.serviceId),style:const TextStyle(color:muted,fontSize:12)),
+            Text(dateText(a.date)+' • '+a.time,style:const TextStyle(color:muted,fontSize:11)),
+          ])),
+          Text(cash(a.price),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
+        ]),
+      )),
+    ]);
+  }
+
   Widget financePage(){
     final now=DateTime.now();final done=appointments.where((a)=>a.done&&a.date.year==now.year&&a.date.month==now.month).toList();
     final total=done.fold<double>(0,(sum,a)=>sum+a.price);
