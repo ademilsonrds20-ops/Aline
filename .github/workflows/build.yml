@@ -16,6 +16,8 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Gerar estrutura Android
+        run: flutter create --platforms=android --project-name agenda_aline --org com.aline.agenda .
       - name: Instalar dependências
         run: flutter pub get
       - name: Compilar APK
