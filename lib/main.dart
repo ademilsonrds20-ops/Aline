@@ -249,7 +249,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         const SizedBox(height:12),
         TextField(controller:p,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefone / WhatsApp')),
         const SizedBox(height:12),
-        TextField(controller:cpf,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'CPF')),
+        TextField(controller:cpf,keyboardType:TextInputType.number,inputFormatters:[CpfInputFormatter()],decoration:const InputDecoration(labelText:'CPF')),
         const SizedBox(height:12),
         TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'E-mail')),
         const SizedBox(height:12),
