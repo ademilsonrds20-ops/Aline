@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const AgendaApp()); }
@@ -48,6 +49,22 @@ class Appointment {
   factory Appointment.from(Map<String,dynamic> j) => Appointment(j['id'],j['clientId'],j['serviceId'],DateTime.parse(j['date']),j['time'],(j['price'] as num).toDouble(),done:j['done'] ?? false);
 }
 
+class CpfInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'\\D'), '');
+    final limited = digits.length > 11 ? digits.substring(0, 11) : digits;
+    final out = StringBuffer();
+    for (var i = 0; i < limited.length; i++) {
+      if (i == 3 || i == 6) out.write('.');
+      if (i == 9) out.write('-');
+      out.write(limited[i]);
+    }
+    final text = out.toString();
+    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+  }
+}
+
 class AgendaHome extends StatefulWidget {
   const AgendaHome({super.key});
   @override State<AgendaHome> createState() => _AgendaHomeState();
@@ -82,6 +99,17 @@ class _AgendaHomeState extends State<AgendaHome> {
   void msg(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
 
   String digits(String value) => value.replaceAll(RegExp(r'\D'), '');
+  String formatCpf(String value) {
+    final d = digits(value);
+    final limited = d.length > 11 ? d.substring(0, 11) : d;
+    final out = StringBuffer();
+    for (var i = 0; i < limited.length; i++) {
+      if (i == 3 || i == 6) out.write('.');
+      if (i == 9) out.write('-');
+      out.write(limited[i]);
+    }
+    return out.toString();
+  }
   bool hasDuplicateClient({required String cpf, required String email, required String phone, String? exceptId}) {
     final cpfValue = digits(cpf);
     final emailValue = email.trim().toLowerCase();
@@ -104,7 +132,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         const SizedBox(height:12),
         TextField(controller:p,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefone / WhatsApp')),
         const SizedBox(height:12),
-        TextField(controller:cpf,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'CPF')),
+        TextField(controller:cpf,keyboardType:TextInputType.number,inputFormatters:[CpfInputFormatter()],decoration:const InputDecoration(labelText:'CPF')),
         const SizedBox(height:12),
         TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'E-mail')),
       ])),
@@ -123,7 +151,7 @@ class _AgendaHomeState extends State<AgendaHome> {
   Future<void> editClient(Client current) async {
     final n=TextEditingController(text:current.name);
     final p=TextEditingController(text:current.phone);
-    final cpf=TextEditingController(text:current.cpf);
+    final cpf=TextEditingController(text:formatCpf(current.cpf));
     final email=TextEditingController(text:current.email);
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
       title:const Text('Editar cliente'),
