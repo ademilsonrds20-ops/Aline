@@ -47,8 +47,7 @@ class NotificationService {
           ),
         ),
       );
-      final pending = await _plugin.pendingNotificationRequests();
-      return 'Teste enviado. Lembretes agendados no aparelho: ${pending.length}.';
+      return 'Teste enviado. A notificação imediata foi exibida.';
     } catch (e) {
       return 'Erro ao enviar o teste: $e';
     }
@@ -79,10 +78,12 @@ class NotificationService {
     List<Service> services,
   ) async {
     final prefs = await SharedPreferences.getInstance();
-    final pending = await _plugin.pendingNotificationRequests();
-    final pendingIds = pending.map((request) => request.id).toSet();
-    final desiredIds = <int>{};
     final now = DateTime.now();
+    final previousIds = (prefs.getStringList('lembretes_ids_ativos') ?? [])
+        .map(int.tryParse)
+        .whereType<int>()
+        .toSet();
+    final currentIds = <int>{};
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -94,13 +95,11 @@ class NotificationService {
       ),
     );
 
-    // Cada atendimento mantém seu próprio ID. Só cancelamos o lembrete
-    // quando aquele atendimento foi removido, concluído ou alterado.
     for (final appointment in appointments) {
       if (appointment.done) continue;
 
       final parts = appointment.time.split(':');
-      if (parts.length < 2) continue;
+      if (parts.length != 2) continue;
       final hour = int.tryParse(parts[0]);
       final minute = int.tryParse(parts[1]);
       if (hour == null || minute == null ||
@@ -118,21 +117,17 @@ class NotificationService {
       if (!start.isAfter(now)) continue;
 
       final id = _notificationId(appointment.id);
-      desiredIds.add(id);
+      currentIds.add(id);
 
       final signature = _signature(appointment);
       final signatureKey = 'lembrete_assinatura_${appointment.id}';
       final previousSignature = prefs.getString(signatureKey);
-      final unchanged = previousSignature == signature;
 
-      // Se o lembrete deste atendimento já está agendado e não mudou,
-      // preservamos esse lembrete sem tocar nos demais.
-      if (unchanged && pendingIds.contains(id)) continue;
+      // Se os dados não mudaram, preserva o lembrete já agendado.
+      if (previousSignature == signature) continue;
 
-      // Um horário/dado alterado afeta somente a notificação deste ID.
-      if (!unchanged && pendingIds.contains(id)) {
-        await _plugin.cancel(id);
-      }
+      // Se houve alteração, cancela somente o lembrete deste atendimento.
+      await _plugin.cancel(id);
 
       final clientMatches =
           clients.where((c) => c.id == appointment.clientId);
@@ -143,9 +138,22 @@ class NotificationService {
       final serviceName =
           serviceMatches.isEmpty ? 'atendimento' : serviceMatches.first.name;
 
-      if (start.difference(now) <= const Duration(minutes: 30)) {
-        // Para atendimentos próximos, avisamos uma única vez. A chave usa
-        // a assinatura para permitir novo aviso se data/horário mudar.
+      final reminder = start.subtract(const Duration(minutes: 30));
+      if (reminder.isAfter(now)) {
+        await _plugin.zonedSchedule(
+          id,
+          'Atendimento em 30 minutos',
+          '$clientName • $serviceName às ${appointment.time}',
+          tz.TZDateTime.from(reminder, tz.local),
+          details,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: appointment.id,
+        );
+      } else {
+        // Se o horário está a 30 minutos ou menos, avisa imediatamente
+        // uma única vez para esta versão dos dados do atendimento.
         final immediateKey =
             'aviso_imediato_${appointment.id}_${signature}';
         if (prefs.getBool(immediateKey) != true) {
@@ -158,32 +166,21 @@ class NotificationService {
           );
           await prefs.setBool(immediateKey, true);
         }
-        await prefs.setString(signatureKey, signature);
-      } else {
-        final reminder = start.subtract(const Duration(minutes: 30));
-        await _plugin.zonedSchedule(
-          id,
-          'Atendimento em 30 minutos',
-          '$clientName • $serviceName às ${appointment.time}',
-          tz.TZDateTime.from(reminder, tz.local),
-          details,
-          uiLocalNotificationDateInterpretation:
-              UILocalNotificationDateInterpretation.absoluteTime,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: appointment.id,
-        );
-        await prefs.setString(signatureKey, signature);
       }
+
+      await prefs.setString(signatureKey, signature);
     }
 
-    // Remove apenas lembretes que não correspondem mais a atendimentos
-    // futuros ativos. Os lembretes dos outros atendimentos são preservados.
-    for (final request in pending) {
-      if (!desiredIds.contains(request.id)) {
-        await _plugin.cancel(request.id);
-      }
+    // Cancela somente lembretes de atendimentos removidos ou concluídos.
+    for (final oldId in previousIds.difference(currentIds)) {
+      await _plugin.cancel(oldId);
     }
+    await prefs.setStringList(
+      'lembretes_ids_ativos',
+      currentIds.map((id) => id.toString()).toList(),
+    );
   }
+
 }
 
 const gold = Color(0xFFC7A878);
