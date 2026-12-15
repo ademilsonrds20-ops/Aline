@@ -29,6 +29,8 @@ class NotificationService {
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await android?.requestNotificationsPermission();
+    // Os lembretes precisam tocar no horário previsto, mesmo em modo de economia.
+    await android?.requestExactAlarmsPermission();
   }
 
   static Future<String> testNow() async {
@@ -148,7 +150,7 @@ class NotificationService {
           details,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           payload: appointment.id,
         );
       } else {
