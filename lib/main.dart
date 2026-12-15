@@ -249,6 +249,20 @@ class _AgendaHomeState extends State<AgendaHome> {
     ));
     if(ok==true){setState(()=>services.removeWhere((e)=>e.id==current.id));await save();msg('Serviço excluído.');}
   }
+  bool hasScheduleConflict(DateTime date, String time, Service service, {String? exceptId}) {
+    final parts = time.split(':');
+    final start = (int.tryParse(parts[0]) ?? 0) * 60 + (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
+    final end = start + service.minutes;
+    return appointments.any((a) {
+      if (a.id == exceptId || a.date.year != date.year || a.date.month != date.month || a.date.day != date.day) return false;
+      final otherParts = a.time.split(':');
+      final otherStart = (int.tryParse(otherParts[0]) ?? 0) * 60 + (otherParts.length > 1 ? int.tryParse(otherParts[1]) ?? 0 : 0);
+      final matching = services.where((item) => item.id == a.serviceId);
+      final otherEnd = otherStart + (matching.isEmpty ? 60 : matching.first.minutes);
+      return start < otherEnd && otherStart < end;
+    });
+  }
+
   Future<void> addAppointment() async {
     if(clients.isEmpty||services.isEmpty){msg('Cadastre uma cliente e um serviço antes de agendar.');return;}
     Client selectedClient=clients.first; Service selectedService=services.first;
@@ -264,7 +278,13 @@ class _AgendaHomeState extends State<AgendaHome> {
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Agendar'))],
     )));
-    if(ok==true){final d=DateTime(selectedDate.year,selectedDate.month,selectedDate.day);setState((){day=d;appointments.add(Appointment(DateTime.now().microsecondsSinceEpoch.toString(),selectedClient.id,selectedService.id,d,selectedTime.hour.toString().padLeft(2,'0')+':'+selectedTime.minute.toString().padLeft(2,'0'),selectedService.price));});await save();}
+    if(ok==true){
+      final d=DateTime(selectedDate.year,selectedDate.month,selectedDate.day);
+      final time=selectedTime.hour.toString().padLeft(2,'0')+':'+selectedTime.minute.toString().padLeft(2,'0');
+      if(hasScheduleConflict(d,time,selectedService)){msg('Esse horário já está ocupado. Escolha outro horário.');return;}
+      setState((){day=d;appointments.add(Appointment(DateTime.now().microsecondsSinceEpoch.toString(),selectedClient.id,selectedService.id,d,time,selectedService.price));});
+      await save();msg('Agendamento realizado.');
+    }
   }
   Future<void> editAppointment(Appointment current) async {
     if(clients.isEmpty||services.isEmpty){msg('Cadastre uma cliente e um serviço para editar este agendamento.');return;}
@@ -287,6 +307,7 @@ class _AgendaHomeState extends State<AgendaHome> {
     if(ok==true){
       final date=DateTime(selectedDate.year,selectedDate.month,selectedDate.day);
       final time=selectedTime.hour.toString().padLeft(2,'0')+':'+selectedTime.minute.toString().padLeft(2,'0');
+      if(hasScheduleConflict(date,time,selectedService,exceptId:current.id)){msg('Esse horário já está ocupado. Escolha outro horário.');return;}
       setState((){
         final i=appointments.indexWhere((e)=>e.id==current.id);
         if(i>=0)appointments[i]=Appointment(current.id,selectedClient.id,selectedService.id,date,time,selectedService.price,done:current.done);
