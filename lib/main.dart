@@ -28,12 +28,14 @@ class AgendaApp extends StatelessWidget {
 }
 
 class Client {
-  Client(this.id, this.name, this.phone, {this.cpf = '', this.email = ''});
-  final String id, name, phone, cpf, email;
-  Map<String,dynamic> json() => {'id':id,'name':name,'phone':phone,'cpf':cpf,'email':email};
+  Client(this.id, this.name, this.phone, {this.cpf = '', this.email = '', this.emergencyName = '', this.emergencyPhone = ''});
+  final String id, name, phone, cpf, email, emergencyName, emergencyPhone;
+  Map<String,dynamic> json() => {'id':id,'name':name,'phone':phone,'cpf':cpf,'email':email,'emergencyName':emergencyName,'emergencyPhone':emergencyPhone};
   factory Client.from(Map<String,dynamic> j) => Client(
     j['id'], j['name'], j['phone'] ?? '',
     cpf: j['cpf'] ?? '', email: j['email'] ?? '',
+    emergencyName: j['emergencyName'] ?? '',
+    emergencyPhone: j['emergencyPhone'] ?? '',
   );
 }
 class Service {
@@ -125,6 +127,7 @@ class _AgendaHomeState extends State<AgendaHome> {
   Future<void> addClient() async {
     final n=TextEditingController(), p=TextEditingController();
     final cpf=TextEditingController(), email=TextEditingController();
+    final emergencyName=TextEditingController(), emergencyPhone=TextEditingController();
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
       title:const Text('Nova cliente'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -135,6 +138,10 @@ class _AgendaHomeState extends State<AgendaHome> {
         TextField(controller:cpf,keyboardType:TextInputType.number,inputFormatters:[CpfInputFormatter()],decoration:const InputDecoration(labelText:'CPF')),
         const SizedBox(height:12),
         TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'E-mail')),
+        const SizedBox(height:12),
+        TextField(controller:emergencyName,textCapitalization:TextCapitalization.words,decoration:const InputDecoration(labelText:'Contato de emergência')),
+        const SizedBox(height:12),
+        TextField(controller:emergencyPhone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefone do contato de emergência')),
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar'))],
     ));
@@ -144,7 +151,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         msg('Já existe uma cliente cadastrada com esse CPF, e-mail ou telefone.');
         return;
       }
-      setState(()=>clients.add(Client(DateTime.now().microsecondsSinceEpoch.toString(),n.text.trim(),p.text.trim(),cpf:cpf.text.trim(),email:email.text.trim())));
+      setState(()=>clients.add(Client(DateTime.now().microsecondsSinceEpoch.toString(),n.text.trim(),p.text.trim(),cpf:cpf.text.trim(),email:email.text.trim(),emergencyName:emergencyName.text.trim(),emergencyPhone:emergencyPhone.text.trim())));
       await save();msg('Cliente cadastrada.');
     }
   }
@@ -153,6 +160,8 @@ class _AgendaHomeState extends State<AgendaHome> {
     final p=TextEditingController(text:current.phone);
     final cpf=TextEditingController(text:formatCpf(current.cpf));
     final email=TextEditingController(text:current.email);
+    final emergencyName=TextEditingController(text:current.emergencyName);
+    final emergencyPhone=TextEditingController(text:current.emergencyPhone);
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
       title:const Text('Editar cliente'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -163,6 +172,10 @@ class _AgendaHomeState extends State<AgendaHome> {
         TextField(controller:cpf,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'CPF')),
         const SizedBox(height:12),
         TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'E-mail')),
+        const SizedBox(height:12),
+        TextField(controller:emergencyName,textCapitalization:TextCapitalization.words,decoration:const InputDecoration(labelText:'Contato de emergência')),
+        const SizedBox(height:12),
+        TextField(controller:emergencyPhone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefone do contato de emergência')),
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar alterações'))],
     ));
@@ -172,7 +185,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         msg('Já existe outra cliente cadastrada com esse CPF, e-mail ou telefone.');
         return;
       }
-      setState((){final i=clients.indexWhere((e)=>e.id==current.id);if(i>=0)clients[i]=Client(current.id,n.text.trim(),p.text.trim(),cpf:cpf.text.trim(),email:email.text.trim());});
+      setState((){final i=clients.indexWhere((e)=>e.id==current.id);if(i>=0)clients[i]=Client(current.id,n.text.trim(),p.text.trim(),cpf:cpf.text.trim(),email:email.text.trim(),emergencyName:emergencyName.text.trim(),emergencyPhone:emergencyPhone.text.trim());});
       await save();msg('Cliente atualizada.');
     }
   }
@@ -350,6 +363,8 @@ class _AgendaHomeState extends State<AgendaHome> {
         Text(c.phone.isEmpty?'Sem telefone informado':c.phone,style:const TextStyle(color:muted,fontSize:12)),
         if(c.cpf.isNotEmpty) Text('CPF: ${c.cpf}',style:const TextStyle(color:muted,fontSize:12)),
         if(c.email.isNotEmpty) Text(c.email,style:const TextStyle(color:muted,fontSize:12)),
+        if(c.emergencyName.isNotEmpty) Text('Emergência: ${c.emergencyName}',style:const TextStyle(color:muted,fontSize:12)),
+        if(c.emergencyPhone.isNotEmpty) Text('Telefone de emergência: ${c.emergencyPhone}',style:const TextStyle(color:muted,fontSize:12)),
       ])),
       PopupMenuButton<String>(onSelected:(v){if(v=='edit')editClient(c);if(v=='delete')deleteClient(c);},itemBuilder:(_)=>const [
         PopupMenuItem(value:'edit',child:Row(children:[Icon(Icons.edit_outlined,size:18),SizedBox(width:8),Text('Editar')])),
