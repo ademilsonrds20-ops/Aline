@@ -170,6 +170,35 @@ class _AgendaHomeState extends State<AgendaHome> {
     )));
     if(ok==true){final d=DateTime(selectedDate.year,selectedDate.month,selectedDate.day);setState((){day=d;appointments.add(Appointment(DateTime.now().microsecondsSinceEpoch.toString(),selectedClient.id,selectedService.id,d,selectedTime.hour.toString().padLeft(2,'0')+':'+selectedTime.minute.toString().padLeft(2,'0'),selectedService.price));});await save();}
   }
+  Future<void> editAppointment(Appointment current) async {
+    if(clients.isEmpty||services.isEmpty){msg('Cadastre uma cliente e um serviço para editar este agendamento.');return;}
+    Client selectedClient=clients.firstWhere((e)=>e.id==current.clientId,orElse:()=>clients.first);
+    Service selectedService=services.firstWhere((e)=>e.id==current.serviceId,orElse:()=>services.first);
+    DateTime selectedDate=current.date;
+    final parts=current.time.split(':');
+    TimeOfDay selectedTime=TimeOfDay(hour:int.tryParse(parts.first)??9,minute:parts.length>1?(int.tryParse(parts[1])??0):0);
+    final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+      title:const Text('Editar agendamento'),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        DropdownButtonFormField<Client>(value:selectedClient,isExpanded:true,decoration:const InputDecoration(labelText:'Cliente'),items:clients.map((e)=>DropdownMenuItem(value:e,child:Text(e.name))).toList(),onChanged:(v){if(v!=null)refresh(()=>selectedClient=v);}),
+        const SizedBox(height:12),
+        DropdownButtonFormField<Service>(value:selectedService,isExpanded:true,decoration:const InputDecoration(labelText:'Serviço'),items:services.map((e)=>DropdownMenuItem(value:e,child:Text(e.name+' • '+cash(e.price)))).toList(),onChanged:(v){if(v!=null)refresh(()=>selectedService=v);}),
+        ListTile(contentPadding:EdgeInsets.zero,title:const Text('Data'),subtitle:Text(dateText(selectedDate)),trailing:const Icon(Icons.calendar_month,color:gold),onTap:()async{final d=await showDatePicker(context:c,initialDate:selectedDate,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)refresh(()=>selectedDate=d);}),
+        ListTile(contentPadding:EdgeInsets.zero,title:const Text('Horário'),subtitle:Text(selectedTime.format(c)),trailing:const Icon(Icons.schedule,color:gold),onTap:()async{final t=await showTimePicker(context:c,initialTime:selectedTime);if(t!=null)refresh(()=>selectedTime=t);}),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar alterações'))],
+    )));
+    if(ok==true){
+      final date=DateTime(selectedDate.year,selectedDate.month,selectedDate.day);
+      final time=selectedTime.hour.toString().padLeft(2,'0')+':'+selectedTime.minute.toString().padLeft(2,'0');
+      setState((){
+        final i=appointments.indexWhere((e)=>e.id==current.id);
+        if(i>=0)appointments[i]=Appointment(current.id,selectedClient.id,selectedService.id,date,time,selectedService.price,done:current.done);
+        day=date;
+      });
+      await save();msg('Agendamento atualizado.');
+    }
+  }
   Future<void> toggle(Appointment a) async {setState(()=>a.done=!a.done);await save();}
   Future<void> delete(Appointment a) async {setState(()=>appointments.removeWhere((e)=>e.id==a.id));await save();}
 
@@ -228,7 +257,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         Container(width:4,height:60,decoration:BoxDecoration(color:a.done?Colors.greenAccent:gold,borderRadius:BorderRadius.circular(5))),
         const SizedBox(width:13),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a.time,style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),const SizedBox(height:5),Text(cash(a.price),style:const TextStyle(color:muted,fontSize:12))]),
         const SizedBox(width:15),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(client(a.clientId),style:const TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:4),Text(service(a.serviceId),style:const TextStyle(color:muted,fontSize:12)),if(a.done)const Text('Concluído',style:TextStyle(color:Colors.greenAccent,fontSize:11))])),
-        PopupMenuButton<String>(onSelected:(v){if(v=='done')toggle(a);if(v=='delete')delete(a);},itemBuilder:(_)=>[PopupMenuItem(value:'done',child:Text(a.done?'Reabrir':'Marcar concluído')),const PopupMenuItem(value:'delete',child:Text('Excluir'))]),
+        PopupMenuButton<String>(onSelected:(v){if(v=='edit')editAppointment(a);if(v=='done')toggle(a);if(v=='delete')delete(a);},itemBuilder:(_)=>[const PopupMenuItem(value:'edit',child:Text('Editar agendamento')),PopupMenuItem(value:'done',child:Text(a.done?'Reabrir':'Marcar concluído')),const PopupMenuItem(value:'delete',child:Text('Excluir'))]),
       ]))),
     ]);
   }
