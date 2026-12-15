@@ -11,19 +11,82 @@ jobs:
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
+
       - name: Configurar Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
+
       - name: Gerar estrutura Android
         run: flutter create --platforms=android --project-name agenda_aline --org com.aline.agenda .
+
+      - name: Configurar assinatura permanente
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ALINE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ALINE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ALINE_KEY_ALIAS }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "Falta configurar ALINE_KEYSTORE_BASE64" && exit 1)
+          test -n "$KEYSTORE_PASSWORD" || (echo "Falta configurar ALINE_KEYSTORE_PASSWORD" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "Falta configurar ALINE_KEY_ALIAS" && exit 1)
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          s = s.replace(
+              "buildTypes {",
+              """signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties["keyAlias"] as String
+                      keyPassword = keystoreProperties["keyPassword"] as String
+                      storeFile = file(keystoreProperties["storeFile"] as String)
+                      storePassword = keystoreProperties["storePassword"] as String
+                  }
+              }
+
+              buildTypes {""",
+              1
+          )
+          s = s.replace(
+              'signingConfig = signingConfigs.getByName("debug")',
+              'signingConfig = signingConfigs.getByName("release")'
+          )
+          s = s.replace(
+              'plugins {',
+              'import java.util.Properties\nimport java.io.FileInputStream\n\nplugins {',
+              1
+          )
+          s = s.replace(
+              'android {',
+              '''val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+          }
+
+          android {''',
+              1
+          )
+          p.write_text(s)
+          PY
+
       - name: Instalar dependências
         run: flutter pub get
-      - name: Compilar APK
+
+      - name: Compilar APK assinado
         run: flutter build apk --release
+
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
           name: agenda-aline-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
