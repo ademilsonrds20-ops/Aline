@@ -538,6 +538,52 @@ class _AgendaHomeState extends State<AgendaHome> {
       await save();await NotificationService.sync(appointments, clients, services);msg('Agendamento atualizado.');
     }
   }
+  Future<void> cancelCombo(Appointment appointment) async {
+    if (appointment.comboId.isEmpty) return;
+
+    final comboAppointments = appointments
+        .where((item) => item.comboId == appointment.comboId)
+        .toList();
+    final remaining = comboAppointments.where((item) => !item.done).length;
+    final completed = comboAppointments.where((item) => item.done).length;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancelar contrato do combo?'),
+        content: Text(
+          'Serão removidas as $remaining sessões ainda não concluídas deste combo. '
+          '${completed > 0 ? 'As $completed sessões já concluídas serão mantidas no histórico e no financeiro.' : 'Nenhuma sessão concluída será removida.'} '
+          'Essa ação não poderá ser desfeita.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Manter combo'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red.shade700,
+            ),
+            child: const Text('Cancelar contrato'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    setState(() {
+      appointments.removeWhere(
+        (item) => item.comboId == appointment.comboId && !item.done,
+      );
+    });
+    await save();
+    await NotificationService.sync(appointments, clients, services);
+    msg('Contrato do combo cancelado. As sessões concluídas foram preservadas.');
+  }
+
   Future<void> toggle(Appointment a) async {setState(()=>a.done=!a.done);await save();await NotificationService.sync(appointments, clients, services);}
   Future<void> delete(Appointment a) async {setState(()=>appointments.removeWhere((e)=>e.id==a.id));await save();await NotificationService.sync(appointments, clients, services);}
 
@@ -596,7 +642,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         Container(width:4,height:60,decoration:BoxDecoration(color:a.done?Colors.greenAccent:gold,borderRadius:BorderRadius.circular(5))),
         const SizedBox(width:13),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a.time,style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),const SizedBox(height:5),Text(cash(a.price),style:const TextStyle(color:muted,fontSize:12))]),
         const SizedBox(width:15),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(client(a.clientId),style:const TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:4),Text(service(a.serviceId),style:const TextStyle(color:muted,fontSize:12)),if(a.comboTotal>0)Text('Combo • sessão ${a.comboSession}/${a.comboTotal}',style:const TextStyle(color:gold,fontSize:11)),if(a.done)const Text('Concluído',style:TextStyle(color:Colors.greenAccent,fontSize:11))])),
-        PopupMenuButton<String>(onSelected:(v){if(v=='edit')editAppointment(a);if(v=='done')toggle(a);if(v=='delete')delete(a);},itemBuilder:(_)=>[const PopupMenuItem(value:'edit',child:Text('Editar agendamento')),PopupMenuItem(value:'done',child:Text(a.done?'Reabrir':'Marcar concluído')),const PopupMenuItem(value:'delete',child:Text('Excluir'))]),
+        PopupMenuButton<String>(onSelected:(v){if(v=='edit')editAppointment(a);if(v=='done')toggle(a);if(v=='delete')delete(a);if(v=='cancelCombo')cancelCombo(a);},itemBuilder:(_)=>[const PopupMenuItem(value:'edit',child:Text('Editar agendamento')),PopupMenuItem(value:'done',child:Text(a.done?'Reabrir':'Marcar concluído')),if(a.comboId.isNotEmpty)const PopupMenuItem(value:'cancelCombo',child:Row(children:[Icon(Icons.cancel_outlined,size:18,color:Colors.redAccent),SizedBox(width:8),Text('Cancelar contrato do combo',style:TextStyle(color:Colors.redAccent))])),const PopupMenuItem(value:'delete',child:Text('Excluir'))]),
       ]))),
     ]);
   }
