@@ -31,6 +31,29 @@ class NotificationService {
     await android?.requestNotificationsPermission();
   }
 
+  static Future<String> testNow() async {
+    try {
+      await _plugin.show(
+        2147483000,
+        'Teste de notificação',
+        'As notificações da Agenda Aline estão funcionando.',
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'lembretes_agenda',
+            'Lembretes da agenda',
+            channelDescription: 'Avisos sobre os horários dos atendimentos',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
+      );
+      final pending = await _plugin.pendingNotificationRequests();
+      return 'Teste enviado. Lembretes agendados no aparelho: ${pending.length}.';
+    } catch (e) {
+      return 'Erro ao enviar o teste: $e';
+    }
+  }
+
   static int _notificationId(String id) {
     final parsed = int.tryParse(id);
     return (parsed ??
@@ -591,7 +614,18 @@ class _AgendaHomeState extends State<AgendaHome> {
     const titles=['Agenda','Clientes','Serviços','Histórico','Financeiro'];
     return Scaffold(
       appBar:AppBar(title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Aline Massoterapeuta',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text(titles[page],style:const TextStyle(fontSize:12,color:muted))]),
-        actions:[if(page==0)IconButton(onPressed:()async{final d=await showDatePicker(context:context,initialDate:day,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)setState(()=>day=d);},icon:const Icon(Icons.calendar_month))]),
+        actions:[
+          IconButton(
+            tooltip: 'Testar notificações',
+            onPressed: () async {
+              await NotificationService.requestPermission();
+              final result = await NotificationService.testNow();
+              if (mounted) msg(result);
+            },
+            icon: const Icon(Icons.notifications_active_outlined),
+          ),
+          if(page==0)IconButton(onPressed:()async{final d=await showDatePicker(context:context,initialDate:day,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)setState(()=>day=d);},icon:const Icon(Icons.calendar_month))
+        ]),
       body:loading?const Center(child:CircularProgressIndicator(color:gold)):IndexedStack(index:page,children:[agenda(),clientsPage(),servicesPage(),historyPage(),financePage()]),
       floatingActionButton:page<3?FloatingActionButton(backgroundColor:gold,foregroundColor:dark,onPressed:page==0?addAppointment:page==1?addClient:addService,child:const Icon(Icons.add)):null,
       bottomNavigationBar:NavigationBar(backgroundColor:panel,selectedIndex:page,indicatorColor:gold.withOpacity(.18),onDestinationSelected:(i)=>setState(()=>page=i),destinations:const[
