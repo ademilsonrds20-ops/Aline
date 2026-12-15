@@ -21,6 +21,31 @@ jobs:
       - name: Gerar estrutura Android
         run: flutter create --platforms=android --project-name agenda_aline --org com.aline.agenda .
 
+      - name: Corrigir compatibilidade R8 das notificações
+        run: |
+          mkdir -p android/app
+          cat > android/app/proguard-rules.pro <<'EOF'
+          # Preserva metadados genéricos exigidos pelo Gson usado nas notificações.
+          -keepattributes Signature
+          -keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
+          -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
+          EOF
+          # Compatibilidade adicional com o modo completo do R8 em builds Android.
+          if ! grep -q '^android.enableR8.fullMode=' android/gradle.properties; then
+            echo 'android.enableR8.fullMode=false' >> android/gradle.properties
+          fi
+          cat >> android/app/build.gradle.kts <<'EOF'
+
+          // Regras necessárias para manter os metadados usados pelo Gson.
+          android {
+              buildTypes {
+                  getByName("release") {
+                      proguardFiles("proguard-rules.pro")
+                  }
+              }
+          }
+          EOF
+
       - name: Configurar notificações Android
         run: |
           python3 - <<'PY'
