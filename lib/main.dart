@@ -71,7 +71,7 @@ class NotificationService {
             priority: Priority.high,
           ),
         ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:\n            UILocalNotificationDateInterpretation.absoluteTime,\n        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         payload: appointment.id,
       );
     }
