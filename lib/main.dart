@@ -444,7 +444,8 @@ class _AgendaHomeState extends State<AgendaHome> {
         final comboId=DateTime.now().microsecondsSinceEpoch.toString();
         final perSession=totalPrice/comboSessions;
         setState((){
-          day=d;
+          // Abre a agenda na primeira data efetivamente gerada.
+          day=selectedDates.first;
           for(var i=0;i<selectedDates.length;i++){
             final date=selectedDates[i];
             appointments.add(Appointment('${comboId}_$i',selectedClient.id,selectedService.id,date,time,perSession,comboId:comboId,comboSession:i+1,comboTotal:comboSessions));
