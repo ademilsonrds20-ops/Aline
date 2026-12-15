@@ -81,7 +81,7 @@ class _AgendaHomeState extends State<AgendaHome> {
   }
   void msg(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
 
-  String digits(String value) => value.replaceAll(RegExp(r'\\D'), '');
+  String digits(String value) => value.replaceAll(RegExp(r'\D'), '');
   bool hasDuplicateClient({required String cpf, required String email, required String phone, String? exceptId}) {
     final cpfValue = digits(cpf);
     final emailValue = email.trim().toLowerCase();
