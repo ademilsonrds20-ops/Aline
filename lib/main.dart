@@ -382,7 +382,7 @@ class _AgendaHomeState extends State<AgendaHome> {
     int comboSessions=10;
     final sessionsController=TextEditingController(text:'10');
     final comboPriceController=TextEditingController();
-    final weekdays=<int>{DateTime.monday};
+    final weekdays=<int>{};
     const weekdayLabels=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
     final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
       title:const Text('Novo agendamento'),
@@ -397,7 +397,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         if(comboMode)...[
           TextField(controller:sessionsController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Quantidade de sessões',hintText:'Ex.: 10'),onChanged:(v)=>comboSessions=int.tryParse(v)??0),
           const SizedBox(height:12),
-          const Align(alignment:Alignment.centerLeft,child:Text('Dias da semana',style:TextStyle(color:muted,fontSize:13))),
+          const Align(alignment:Alignment.centerLeft,child:Text('Dias da semana (obrigatório)',style:TextStyle(color:muted,fontSize:13))),
           const SizedBox(height:8),
           Wrap(spacing:6,runSpacing:4,children:List.generate(7,(i){
             final weekday=i+1;
