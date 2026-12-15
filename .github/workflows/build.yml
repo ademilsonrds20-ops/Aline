@@ -21,6 +21,35 @@ jobs:
       - name: Gerar estrutura Android
         run: flutter create --platforms=android --project-name agenda_aline --org com.aline.agenda .
 
+      - name: Configurar notificações Android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          permissions = [
+              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
+          ]
+          for permission in permissions:
+              if permission not in s:
+                  s = s.replace('<application', '\\n'.join(permissions) + '\\n    <application', 1)
+          receivers = """
+                  <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+                  <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED" />
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                          <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                          <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                      </intent-filter>
+                  </receiver>
+          """
+          if 'com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver' not in s:
+              s = s.replace('</application>', receivers + '\\n    </application>', 1)
+          p.write_text(s)
+          PY
+
       - name: Configurar assinatura permanente
         env:
           KEYSTORE_BASE64: ${{ secrets.ALINE_KEYSTORE_BASE64 }}
