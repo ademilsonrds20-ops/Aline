@@ -104,10 +104,13 @@ class _AgendaHomeState extends State<AgendaHome> {
     }
   }
   Future<void> deleteClient(Client current) async {
-    final linked=appointments.any((a)=>a.clientId==current.id);
+    if(appointments.any((a)=>a.clientId==current.id)){
+      msg('Esta cliente possui agendamentos no histórico. Edite o cadastro ou remova os agendamentos antes de excluir.');
+      return;
+    }
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
       title:const Text('Excluir cliente?'),
-      content:Text(linked?'Os agendamentos e o histórico serão mantidos, mas deixarão de mostrar o nome desta cliente.':'Esta ação não poderá ser desfeita.'),
+      content:const Text('Esta ação não poderá ser desfeita.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),style:FilledButton.styleFrom(backgroundColor:Colors.red.shade700),child:const Text('Excluir'))],
     ));
     if(ok==true){setState(()=>clients.removeWhere((e)=>e.id==current.id));await save();msg('Cliente excluída.');}
@@ -145,10 +148,13 @@ class _AgendaHomeState extends State<AgendaHome> {
     } else if(ok==true){msg('Confira o nome, o preço e a duração informados.');}
   }
   Future<void> deleteService(Service current) async {
-    final linked=appointments.any((a)=>a.serviceId==current.id);
+    if(appointments.any((a)=>a.serviceId==current.id)){
+      msg('Este serviço possui agendamentos no histórico. Edite o cadastro ou remova os agendamentos antes de excluir.');
+      return;
+    }
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
       title:const Text('Excluir serviço?'),
-      content:Text(linked?'Os agendamentos e o histórico serão mantidos com os valores já registrados, mas deixarão de mostrar o nome deste serviço.':'Esta ação não poderá ser desfeita.'),
+      content:const Text('Esta ação não poderá ser desfeita.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),style:FilledButton.styleFrom(backgroundColor:Colors.red.shade700),child:const Text('Excluir'))],
     ));
     if(ok==true){setState(()=>services.removeWhere((e)=>e.id==current.id));await save();msg('Serviço excluído.');}
