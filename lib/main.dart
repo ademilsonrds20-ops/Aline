@@ -203,7 +203,11 @@ class _AgendaHomeState extends State<AgendaHome> {
   String service(String id){for(final s in services){if(s.id==id)return s.name;}return 'Serviço';}
   List<Appointment> get daily {
     final a=appointments.where((e)=>e.date.year==day.year&&e.date.month==day.month&&e.date.day==day.day).toList();
-    a.sort((x,y)=>x.time.compareTo(y.time)); return a;
+    a.sort((x,y) {
+      if (x.done != y.done) return x.done ? 1 : -1;
+      return x.time.compareTo(y.time);
+    });
+    return a;
   }
   void msg(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
 
