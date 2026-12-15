@@ -12,7 +12,7 @@ Aplicativo Flutter para organizar os atendimentos de massoterapia.
 - Armazenamento local no aparelho.
 
 ## Gerar APK
-O GitHub Actions compila o APK a cada atualização na branch main.
+O GitHub Actions compila o APK assinado a cada atualização na branch main. A mesma chave de assinatura deve ser preservada para permitir instalar novas versões por cima das anteriores.
 1. Abra a aba Actions.
 2. Entre na execução mais recente de Build Android APK.
 3. Baixe o artefato agenda-aline-apk.
