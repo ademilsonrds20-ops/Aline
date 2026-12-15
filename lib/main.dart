@@ -3,8 +3,80 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
-void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const AgendaApp()); }
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await NotificationService.initialize();
+  runApp(const AgendaApp());
+}
+
+class NotificationService {
+  static final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
+
+  static Future<void> initialize() async {
+    tz_data.initializeTimeZones();
+    tz.setLocalLocation(tz.getLocation('America/Sao_Paulo'));
+    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const settings = InitializationSettings(android: android);
+    await _plugin.initialize(settings);
+  }
+
+  static Future<void> requestPermission() async {
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await android?.requestNotificationsPermission();
+  }
+
+  static int _notificationId(String id) {
+    final parsed = int.tryParse(id);
+    return (parsed ?? id.codeUnits.fold<int>(0, (sum, value) => sum * 31 + value))
+        .abs() % 2147483647;
+  }
+
+  static Future<void> sync(List<Appointment> appointments,
+      List<Client> clients, List<Service> services) async {
+    await _plugin.cancelAll();
+    final now = DateTime.now();
+    for (final appointment in appointments) {
+      if (appointment.done) continue;
+      final parts = appointment.time.split(':');
+      if (parts.length < 2) continue;
+      final hour = int.tryParse(parts[0]);
+      final minute = int.tryParse(parts[1]);
+      if (hour == null || minute == null) continue;
+      final start = DateTime(appointment.date.year, appointment.date.month,
+          appointment.date.day, hour, minute);
+      final reminder = start.subtract(const Duration(minutes: 30));
+      if (!reminder.isAfter(now)) continue;
+
+      final client = clients.where((c) => c.id == appointment.clientId);
+      final service = services.where((s) => s.id == appointment.serviceId);
+      final clientName = client.isEmpty ? 'Cliente' : client.first.name;
+      final serviceName = service.isEmpty ? 'atendimento' : service.first.name;
+      await _plugin.zonedSchedule(
+        _notificationId(appointment.id),
+        'Atendimento em 30 minutos',
+        '${clientName} • ${serviceName} às ${appointment.time}',
+        tz.TZDateTime.from(reminder, tz.local),
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'lembretes_agenda',
+            'Lembretes da agenda',
+            channelDescription: 'Avisos 30 minutos antes dos atendimentos',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: appointment.id,
+      );
+    }
+  }
+}
 
 const gold = Color(0xFFC7A878);
 const dark = Color(0xFF101114);
@@ -87,6 +159,8 @@ class _AgendaHomeState extends State<AgendaHome> {
       appointments=(jsonDecode(p.getString('appointments') ?? '[]') as List).map((e)=>Appointment.from(Map<String,dynamic>.from(e))).toList();
     } catch (_) { clients=[]; services=[]; appointments=[]; }
     if(mounted)setState(()=>loading=false);
+    await NotificationService.requestPermission();
+    await NotificationService.sync(appointments, clients, services);
   }
   Future<void> save() async {
     final p=await SharedPreferences.getInstance();
@@ -283,7 +357,7 @@ class _AgendaHomeState extends State<AgendaHome> {
       final time=selectedTime.hour.toString().padLeft(2,'0')+':'+selectedTime.minute.toString().padLeft(2,'0');
       if(hasScheduleConflict(d,time,selectedService)){msg('Esse horário já está ocupado. Escolha outro horário.');return;}
       setState((){day=d;appointments.add(Appointment(DateTime.now().microsecondsSinceEpoch.toString(),selectedClient.id,selectedService.id,d,time,selectedService.price));});
-      await save();msg('Agendamento realizado.');
+      await save();await NotificationService.sync(appointments, clients, services);msg('Agendamento realizado.');
     }
   }
   Future<void> editAppointment(Appointment current) async {
@@ -313,11 +387,11 @@ class _AgendaHomeState extends State<AgendaHome> {
         if(i>=0)appointments[i]=Appointment(current.id,selectedClient.id,selectedService.id,date,time,selectedService.price,done:current.done);
         day=date;
       });
-      await save();msg('Agendamento atualizado.');
+      await save();await NotificationService.sync(appointments, clients, services);msg('Agendamento atualizado.');
     }
   }
-  Future<void> toggle(Appointment a) async {setState(()=>a.done=!a.done);await save();}
-  Future<void> delete(Appointment a) async {setState(()=>appointments.removeWhere((e)=>e.id==a.id));await save();}
+  Future<void> toggle(Appointment a) async {setState(()=>a.done=!a.done);await save();await NotificationService.sync(appointments, clients, services);}
+  Future<void> delete(Appointment a) async {setState(()=>appointments.removeWhere((e)=>e.id==a.id));await save();await NotificationService.sync(appointments, clients, services);}
 
   @override Widget build(BuildContext context){
     const titles=['Agenda','Clientes','Serviços','Histórico','Financeiro'];
