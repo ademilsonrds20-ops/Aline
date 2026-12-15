@@ -194,7 +194,7 @@ class _AgendaHomeState extends State<AgendaHome> {
     final list=daily;
     return ListView(padding:const EdgeInsets.fromLTRB(20,10,20,100),children:[
       Container(padding:const EdgeInsets.all(21),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF302A22),Color(0xFF1C1D21)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.25))),
-        child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SEU ESPAÇO DE CUIDADO',style:TextStyle(color:gold,fontSize:10,letterSpacing:1.8)),SizedBox(height:9),Text('Organize seu dia\\ncom tranquilidade.',style:TextStyle(fontSize:23,fontWeight:FontWeight.w600,height:1.2))])),
+        child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SEU ESPAÇO DE CUIDADO',style:TextStyle(color:gold,fontSize:10,letterSpacing:1.8)),SizedBox(height:9),Text('Organize seu dia\ncom tranquilidade.',style:TextStyle(fontSize:23,fontWeight:FontWeight.w600,height:1.2))])),
       const SizedBox(height:20),
       Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Agenda do dia',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),TextButton(onPressed:()=>setState(()=>day=DateTime.now()),child:const Text('Hoje'))]),
       Row(children:[IconButton(onPressed:()=>setState(()=>day=day.subtract(const Duration(days:1))),icon:const Icon(Icons.chevron_left)),Expanded(child:Center(child:Text(dateText(day),style:const TextStyle(fontWeight:FontWeight.w600)))),IconButton(onPressed:()=>setState(()=>day=day.add(const Duration(days:1))),icon:const Icon(Icons.chevron_right))]),
