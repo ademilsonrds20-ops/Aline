@@ -289,13 +289,6 @@ class _AgendaHomeState extends State<AgendaHome> {
       ]),
     ]))),
   ]);
-services.isEmpty?empty(Icons.spa_outlined,'Cadastre seus serviços','Informe o nome, o preço e a duração de cada atendimento.'):ListView(padding:const EdgeInsets.all(20),children:[
-    ...services.map((s)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:Row(children:[
-      CircleAvatar(backgroundColor:gold.withOpacity(.13),child:const Icon(Icons.spa,color:gold)),const SizedBox(width:13),
-      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(s.name,style:const TextStyle(fontWeight:FontWeight.w600)),Text(s.minutes.toString()+' minutos',style:const TextStyle(color:muted,fontSize:12))])),
-      Text(cash(s.price),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
-    ]))),
-  ]);
   Widget historyPage(){
     final list=appointments.where((a)=>a.done).toList();
     list.sort((a,b){
