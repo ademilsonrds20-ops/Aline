@@ -39,7 +39,14 @@ class NotificationService {
 
   static Future<void> sync(List<Appointment> appointments,
       List<Client> clients, List<Service> services) async {
-    await _plugin.cancelAll();
+    // Cancela apenas lembretes ainda agendados; notificações já exibidas
+    // não são removidas durante uma simples atualização da agenda.
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final request in pending) {
+      await _plugin.cancel(request.id);
+    }
+
+    final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now();
     for (final appointment in appointments) {
       if (appointment.done) continue;
@@ -50,32 +57,51 @@ class NotificationService {
       if (hour == null || minute == null) continue;
       final start = DateTime(appointment.date.year, appointment.date.month,
           appointment.date.day, hour, minute);
-      final reminder = start.subtract(const Duration(minutes: 30));
-      if (!reminder.isAfter(now)) continue;
+      if (!start.isAfter(now)) continue;
 
+      final reminder = start.subtract(const Duration(minutes: 30));
       final client = clients.where((c) => c.id == appointment.clientId);
       final service = services.where((s) => s.id == appointment.serviceId);
       final clientName = client.isEmpty ? 'Cliente' : client.first.name;
       final serviceName = service.isEmpty ? 'atendimento' : service.first.name;
-      await _plugin.zonedSchedule(
-        _notificationId(appointment.id),
-        'Atendimento em 30 minutos',
-        '${clientName} • ${serviceName} às ${appointment.time}',
-        tz.TZDateTime.from(reminder, tz.local),
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'lembretes_agenda',
-            'Lembretes da agenda',
-            channelDescription: 'Avisos 30 minutos antes dos atendimentos',
-            importance: Importance.high,
-            priority: Priority.high,
-          ),
+      final details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'lembretes_agenda',
+          'Lembretes da agenda',
+          channelDescription: 'Avisos sobre os horários dos atendimentos',
+          importance: Importance.high,
+          priority: Priority.high,
         ),
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: appointment.id,
       );
+
+      if (start.difference(now) <= const Duration(minutes: 30)) {
+        // A chave inclui a data e o horário: se o agendamento for alterado,
+        // ele poderá gerar um novo aviso imediato para o novo horário.
+        final immediateKey =
+            'aviso_imediato_${appointment.id}_${start.millisecondsSinceEpoch}';
+        if (prefs.getBool(immediateKey) != true) {
+          await _plugin.show(
+            _notificationId(appointment.id),
+            'Atendimento em menos de 30 minutos',
+            '${clientName} • ${serviceName} às ${appointment.time}',
+            details,
+            payload: appointment.id,
+          );
+          await prefs.setBool(immediateKey, true);
+        }
+      } else {
+        await _plugin.zonedSchedule(
+          _notificationId(appointment.id),
+          'Atendimento em 30 minutos',
+          '${clientName} • ${serviceName} às ${appointment.time}',
+          tz.TZDateTime.from(reminder, tz.local),
+          details,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: appointment.id,
+        );
+      }
     }
   }
 }
