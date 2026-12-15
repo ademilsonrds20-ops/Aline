@@ -406,7 +406,7 @@ class _AgendaHomeState extends State<AgendaHome> {
           const SizedBox(height:12),
           TextField(controller:comboPriceController,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:'Valor total do combo (R\$)',hintText:'Padrão: '+cash(selectedService.price*(int.tryParse(sessionsController.text)??10)))),
           const SizedBox(height:6),
-          const Text('O app distribuirá as sessões nos dias escolhidos, a partir da data selecionada, e impedirá horários conflitantes.',style:TextStyle(color:muted,fontSize:12)),
+          const Text('O app distribuirá as sessões nos dias escolhidos, a partir da data selecionada, inclusive nos meses seguintes até completar a quantidade, e impedirá horários conflitantes.',style:TextStyle(color:muted,fontSize:12)),
         ],
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(comboMode?'Gerar sessões':'Agendar'))],
@@ -424,17 +424,12 @@ class _AgendaHomeState extends State<AgendaHome> {
         final totalText=comboPriceController.text.trim().replaceAll(',','.');
         final totalPrice=totalText.isEmpty?selectedService.price*comboSessions:double.tryParse(totalText);
         if(totalPrice==null||totalPrice<0){msg('Informe um valor total válido para o combo.');return;}
-        final first=DateTime(d.year,d.month,1);
-        final last=DateTime(d.year,d.month+1,0);
-        final dates=<DateTime>[];
-        for(var current=first;!current.isAfter(last);current=current.add(const Duration(days:1))){
-          if(!current.isBefore(d)&&weekdays.contains(current.weekday))dates.add(current);
+        // Gera as sessões nos dias escolhidos, atravessando os meses
+        // necessários até completar a quantidade contratada.
+        final selectedDates=<DateTime>[];
+        for(var current=d;selectedDates.length<comboSessions;current=current.add(const Duration(days:1))){
+          if(weekdays.contains(current.weekday))selectedDates.add(current);
         }
-        if(dates.length<comboSessions){
-          msg('Neste mês há apenas ${dates.length} datas disponíveis com os dias escolhidos. Selecione mais dias da semana ou reduza as sessões.');
-          return;
-        }
-        final selectedDates=dates.take(comboSessions).toList();
         for(final date in selectedDates){
           if(hasScheduleConflict(date,time,selectedService)){
             msg('Conflito na data ${dateText(date)} às $time. Nenhuma sessão foi criada. Escolha outro horário ou dias.');
