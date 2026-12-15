@@ -177,6 +177,7 @@ class AgendaHome extends StatefulWidget {
 }
 class _AgendaHomeState extends State<AgendaHome> {
   int page=0; bool loading=true; DateTime day=DateTime.now();
+  String clientSearch = '';
   List<Client> clients=[]; List<Service> services=[]; List<Appointment> appointments=[];
   @override void initState(){super.initState(); load();}
   Future<void> load() async {
@@ -480,25 +481,131 @@ class _AgendaHomeState extends State<AgendaHome> {
       ]))),
     ]);
   }
-  Widget clientsPage()=>clients.isEmpty?empty(Icons.people_outline,'Nenhuma cliente cadastrada','Adicione suas clientes para organizar os atendimentos.'):ListView(padding:const EdgeInsets.all(20),children:[
-    Text(clients.length.toString()+' clientes cadastradas',style:const TextStyle(color:muted)),const SizedBox(height:12),
-    ...clients.map((c)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:Row(children:[
-      CircleAvatar(backgroundColor:gold.withOpacity(.15),foregroundColor:gold,child:Text(c.name.isEmpty?'?':c.name[0].toUpperCase())),const SizedBox(width:13),
-      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(c.name,style:const TextStyle(fontWeight:FontWeight.w600)),
-        const SizedBox(height:4),
-        Text(c.phone.isEmpty?'Sem telefone informado':c.phone,style:const TextStyle(color:muted,fontSize:12)),
-        if(c.cpf.isNotEmpty) Text('CPF: ${c.cpf}',style:const TextStyle(color:muted,fontSize:12)),
-        if(c.email.isNotEmpty) Text(c.email,style:const TextStyle(color:muted,fontSize:12)),
-        if(c.emergencyName.isNotEmpty) Text('Emergência: ${c.emergencyName}',style:const TextStyle(color:muted,fontSize:12)),
-        if(c.emergencyPhone.isNotEmpty) Text('Telefone de emergência: ${c.emergencyPhone}',style:const TextStyle(color:muted,fontSize:12)),
-      ])),
-      PopupMenuButton<String>(onSelected:(v){if(v=='edit')editClient(c);if(v=='delete')deleteClient(c);},itemBuilder:(_)=>const [
-        PopupMenuItem(value:'edit',child:Row(children:[Icon(Icons.edit_outlined,size:18),SizedBox(width:8),Text('Editar')])),
-        PopupMenuItem(value:'delete',child:Row(children:[Icon(Icons.delete_outline,size:18,color:Colors.redAccent),SizedBox(width:8),Text('Excluir')])),
-      ]),
-    ]))),
-  ]);
+  Widget clientsPage() {
+    final query = clientSearch.trim().toLowerCase();
+    final queryDigits = digits(query);
+    final filtered = clients.where((c) {
+      if (query.isEmpty) return true;
+      final searchable = [
+        c.name, c.phone, c.cpf, c.email, c.emergencyName, c.emergencyPhone,
+      ].join(' ').toLowerCase();
+      return searchable.contains(query) ||
+          (queryDigits.isNotEmpty &&
+              [
+                digits(c.phone), digits(c.cpf), digits(c.emergencyPhone),
+              ].any((value) => value.contains(queryDigits)));
+    }).toList();
+
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+        child: TextField(
+          onChanged: (value) => setState(() => clientSearch = value),
+          decoration: InputDecoration(
+            hintText: 'Pesquisar por nome, CPF, telefone ou e-mail',
+            prefixIcon: const Icon(Icons.search, color: gold),
+            suffixIcon: clientSearch.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Limpar pesquisa',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() => clientSearch = ''),
+                  ),
+          ),
+        ),
+      ),
+      Expanded(
+        child: clients.isEmpty
+            ? empty(Icons.people_outline, 'Nenhuma cliente cadastrada',
+                'Adicione suas clientes para organizar os atendimentos.')
+            : filtered.isEmpty
+                ? empty(Icons.search_off, 'Nenhuma cliente encontrada',
+                    'Tente pesquisar usando outro nome ou informação cadastrada.')
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+                    children: [
+                      Text(
+                        query.isEmpty
+                            ? '${clients.length} clientes cadastradas'
+                            : '${filtered.length} de ${clients.length} clientes',
+                        style: const TextStyle(color: muted),
+                      ),
+                      const SizedBox(height: 12),
+                      ...filtered.map((c) => Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                            color: panel,
+                            borderRadius: BorderRadius.circular(16)),
+                        child: Row(children: [
+                          CircleAvatar(
+                            backgroundColor: gold.withOpacity(.15),
+                            foregroundColor: gold,
+                            child: Text(c.name.isEmpty
+                                ? '?'
+                                : c.name[0].toUpperCase()),
+                          ),
+                          const SizedBox(width: 13),
+                          Expanded(child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(c.name,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 4),
+                              Text(c.phone.isEmpty
+                                  ? 'Sem telefone informado'
+                                  : c.phone,
+                                  style: const TextStyle(
+                                      color: muted, fontSize: 12)),
+                              if (c.cpf.isNotEmpty)
+                                Text('CPF: ${c.cpf}',
+                                    style: const TextStyle(
+                                        color: muted, fontSize: 12)),
+                              if (c.email.isNotEmpty)
+                                Text(c.email,
+                                    style: const TextStyle(
+                                        color: muted, fontSize: 12)),
+                              if (c.emergencyName.isNotEmpty)
+                                Text('Emergência: ${c.emergencyName}',
+                                    style: const TextStyle(
+                                        color: muted, fontSize: 12)),
+                              if (c.emergencyPhone.isNotEmpty)
+                                Text('Telefone de emergência: ${c.emergencyPhone}',
+                                    style: const TextStyle(
+                                        color: muted, fontSize: 12)),
+                            ],
+                          )),
+                          PopupMenuButton<String>(
+                            onSelected: (v) {
+                              if (v == 'edit') editClient(c);
+                              if (v == 'delete') deleteClient(c);
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                  value: 'edit',
+                                  child: Row(children: [
+                                    Icon(Icons.edit_outlined, size: 18),
+                                    SizedBox(width: 8),
+                                    Text('Editar')
+                                  ])),
+                              PopupMenuItem(
+                                  value: 'delete',
+                                  child: Row(children: [
+                                    Icon(Icons.delete_outline,
+                                        size: 18, color: Colors.redAccent),
+                                    SizedBox(width: 8),
+                                    Text('Excluir')
+                                  ])),
+                            ],
+                          ),
+                        ]),
+                      )),
+                    ],
+                  ),
+      ),
+    ]);
+  }
   Widget servicesPage()=>services.isEmpty?empty(Icons.spa_outlined,'Cadastre seus serviços','Informe o nome, o preço e a duração de cada atendimento.'):ListView(padding:const EdgeInsets.all(20),children:[
     ...services.map((s)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:Row(children:[
       CircleAvatar(backgroundColor:gold.withOpacity(.13),child:const Icon(Icons.spa,color:gold)),const SizedBox(width:13),
