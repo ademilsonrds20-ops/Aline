@@ -61,7 +61,7 @@ jobs:
               if "compileOptions {" in s:
                   s = s.replace(
                       "compileOptions {",
-                      "compileOptions {\\n        isCoreLibraryDesugaringEnabled = true",
+                      "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
                       1
                   )
               else:
