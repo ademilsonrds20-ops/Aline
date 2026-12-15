@@ -33,7 +33,7 @@ jobs:
           ]
           for permission in permissions:
               if permission not in s:
-                  s = s.replace('<application', '\\n'.join(permissions) + '\\n    <application', 1)
+                  s = s.replace('<application', '\n'.join(permissions) + '\n    <application', 1)
           receivers = """
                   <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
                   <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
@@ -46,7 +46,7 @@ jobs:
                   </receiver>
           """
           if 'com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver' not in s:
-              s = s.replace('</application>', receivers + '\\n    </application>', 1)
+              s = s.replace('</application>', receivers + '\n    </application>', 1)
           p.write_text(s)
           PY
 
