@@ -27,10 +27,13 @@ class AgendaApp extends StatelessWidget {
 }
 
 class Client {
-  Client(this.id, this.name, this.phone);
-  final String id, name, phone;
-  Map<String,dynamic> json() => {'id':id,'name':name,'phone':phone};
-  factory Client.from(Map<String,dynamic> j) => Client(j['id'],j['name'],j['phone'] ?? '');
+  Client(this.id, this.name, this.phone, {this.cpf = '', this.email = ''});
+  final String id, name, phone, cpf, email;
+  Map<String,dynamic> json() => {'id':id,'name':name,'phone':phone,'cpf':cpf,'email':email};
+  factory Client.from(Map<String,dynamic> j) => Client(
+    j['id'], j['name'], j['phone'] ?? '',
+    cpf: j['cpf'] ?? '', email: j['email'] ?? '',
+  );
 }
 class Service {
   Service(this.id,this.name,this.price,this.minutes);
@@ -78,28 +81,70 @@ class _AgendaHomeState extends State<AgendaHome> {
   }
   void msg(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
 
+  String digits(String value) => value.replaceAll(RegExp(r'\\D'), '');
+  bool hasDuplicateClient({required String cpf, required String email, required String phone, String? exceptId}) {
+    final cpfValue = digits(cpf);
+    final emailValue = email.trim().toLowerCase();
+    final phoneValue = digits(phone);
+    return clients.any((c) {
+      if (c.id == exceptId) return false;
+      return (cpfValue.isNotEmpty && digits(c.cpf) == cpfValue) ||
+          (emailValue.isNotEmpty && c.email.trim().toLowerCase() == emailValue) ||
+          (phoneValue.isNotEmpty && digits(c.phone) == phoneValue);
+    });
+  }
+
   Future<void> addClient() async {
     final n=TextEditingController(), p=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Nova cliente'),content:Column(mainAxisSize:MainAxisSize.min,children:[
-      TextField(controller:n,decoration:const InputDecoration(labelText:'Nome completo')),
-      const SizedBox(height:12),TextField(controller:p,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefone / WhatsApp')),
-    ]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar'))]));
-    if(ok==true&&n.text.trim().isNotEmpty){setState(()=>clients.add(Client(DateTime.now().microsecondsSinceEpoch.toString(),n.text.trim(),p.text.trim())));await save();}
+    final cpf=TextEditingController(), email=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+      title:const Text('Nova cliente'),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:n,textCapitalization:TextCapitalization.words,decoration:const InputDecoration(labelText:'Nome completo')),
+        const SizedBox(height:12),
+        TextField(controller:p,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefone / WhatsApp')),
+        const SizedBox(height:12),
+        TextField(controller:cpf,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'CPF')),
+        const SizedBox(height:12),
+        TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'E-mail')),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar'))],
+    ));
+    if(ok==true) {
+      if(n.text.trim().isEmpty){msg('Informe o nome da cliente.');return;}
+      if(hasDuplicateClient(cpf:cpf.text,email:email.text,phone:p.text)){
+        msg('Já existe uma cliente cadastrada com esse CPF, e-mail ou telefone.');
+        return;
+      }
+      setState(()=>clients.add(Client(DateTime.now().microsecondsSinceEpoch.toString(),n.text.trim(),p.text.trim(),cpf:cpf.text.trim(),email:email.text.trim())));
+      await save();msg('Cliente cadastrada.');
+    }
   }
   Future<void> editClient(Client current) async {
     final n=TextEditingController(text:current.name);
     final p=TextEditingController(text:current.phone);
+    final cpf=TextEditingController(text:current.cpf);
+    final email=TextEditingController(text:current.email);
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
       title:const Text('Editar cliente'),
-      content:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextField(controller:n,decoration:const InputDecoration(labelText:'Nome completo')),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:n,textCapitalization:TextCapitalization.words,decoration:const InputDecoration(labelText:'Nome completo')),
         const SizedBox(height:12),
         TextField(controller:p,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefone / WhatsApp')),
-      ]),
+        const SizedBox(height:12),
+        TextField(controller:cpf,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'CPF')),
+        const SizedBox(height:12),
+        TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'E-mail')),
+      ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar alterações'))],
     ));
-    if(ok==true&&n.text.trim().isNotEmpty){
-      setState((){final i=clients.indexWhere((e)=>e.id==current.id);if(i>=0)clients[i]=Client(current.id,n.text.trim(),p.text.trim());});
+    if(ok==true) {
+      if(n.text.trim().isEmpty){msg('Informe o nome da cliente.');return;}
+      if(hasDuplicateClient(cpf:cpf.text,email:email.text,phone:p.text,exceptId:current.id)){
+        msg('Já existe outra cliente cadastrada com esse CPF, e-mail ou telefone.');
+        return;
+      }
+      setState((){final i=clients.indexWhere((e)=>e.id==current.id);if(i>=0)clients[i]=Client(current.id,n.text.trim(),p.text.trim(),cpf:cpf.text.trim(),email:email.text.trim());});
       await save();msg('Cliente atualizada.');
     }
   }
@@ -271,7 +316,13 @@ class _AgendaHomeState extends State<AgendaHome> {
     Text(clients.length.toString()+' clientes cadastradas',style:const TextStyle(color:muted)),const SizedBox(height:12),
     ...clients.map((c)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:Row(children:[
       CircleAvatar(backgroundColor:gold.withOpacity(.15),foregroundColor:gold,child:Text(c.name.isEmpty?'?':c.name[0].toUpperCase())),const SizedBox(width:13),
-      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(c.name,style:const TextStyle(fontWeight:FontWeight.w600)),const SizedBox(height:4),Text(c.phone.isEmpty?'Sem telefone informado':c.phone,style:const TextStyle(color:muted,fontSize:12))])),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(c.name,style:const TextStyle(fontWeight:FontWeight.w600)),
+        const SizedBox(height:4),
+        Text(c.phone.isEmpty?'Sem telefone informado':c.phone,style:const TextStyle(color:muted,fontSize:12)),
+        if(c.cpf.isNotEmpty) Text('CPF: ${c.cpf}',style:const TextStyle(color:muted,fontSize:12)),
+        if(c.email.isNotEmpty) Text(c.email,style:const TextStyle(color:muted,fontSize:12)),
+      ])),
       PopupMenuButton<String>(onSelected:(v){if(v=='edit')editClient(c);if(v=='delete')deleteClient(c);},itemBuilder:(_)=>const [
         PopupMenuItem(value:'edit',child:Row(children:[Icon(Icons.edit_outlined,size:18),SizedBox(width:8),Text('Editar')])),
         PopupMenuItem(value:'delete',child:Row(children:[Icon(Icons.delete_outline,size:18,color:Colors.redAccent),SizedBox(width:8),Text('Excluir')])),
