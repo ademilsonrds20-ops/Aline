@@ -86,6 +86,32 @@ class _AgendaHomeState extends State<AgendaHome> {
     ]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar'))]));
     if(ok==true&&n.text.trim().isNotEmpty){setState(()=>clients.add(Client(DateTime.now().microsecondsSinceEpoch.toString(),n.text.trim(),p.text.trim())));await save();}
   }
+  Future<void> editClient(Client current) async {
+    final n=TextEditingController(text:current.name);
+    final p=TextEditingController(text:current.phone);
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+      title:const Text('Editar cliente'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:n,decoration:const InputDecoration(labelText:'Nome completo')),
+        const SizedBox(height:12),
+        TextField(controller:p,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefone / WhatsApp')),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar alterações'))],
+    ));
+    if(ok==true&&n.text.trim().isNotEmpty){
+      setState((){final i=clients.indexWhere((e)=>e.id==current.id);if(i>=0)clients[i]=Client(current.id,n.text.trim(),p.text.trim());});
+      await save();msg('Cliente atualizada.');
+    }
+  }
+  Future<void> deleteClient(Client current) async {
+    final linked=appointments.any((a)=>a.clientId==current.id);
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+      title:const Text('Excluir cliente?'),
+      content:Text(linked?'Os agendamentos e o histórico serão mantidos, mas deixarão de mostrar o nome desta cliente.':'Esta ação não poderá ser desfeita.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),style:FilledButton.styleFrom(backgroundColor:Colors.red.shade700),child:const Text('Excluir'))],
+    ));
+    if(ok==true){setState(()=>clients.removeWhere((e)=>e.id==current.id));await save();msg('Cliente excluída.');}
+  }
   Future<void> addService() async {
     final n=TextEditingController(), p=TextEditingController(), m=TextEditingController(text:'60');
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Novo serviço'),content:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -95,6 +121,37 @@ class _AgendaHomeState extends State<AgendaHome> {
     ]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar'))]));
     final price=double.tryParse(p.text.replaceAll(',','.')); final mins=int.tryParse(m.text);
     if(ok==true&&n.text.trim().isNotEmpty&&price!=null&&mins!=null&&mins>0){setState(()=>services.add(Service(DateTime.now().microsecondsSinceEpoch.toString(),n.text.trim(),price,mins)));await save();}
+  }
+  Future<void> editService(Service current) async {
+    final n=TextEditingController(text:current.name);
+    final p=TextEditingController(text:current.price.toStringAsFixed(2).replaceAll('.',','));
+    final m=TextEditingController(text:current.minutes.toString());
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+      title:const Text('Editar serviço'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:n,decoration:const InputDecoration(labelText:'Nome do serviço')),
+        const SizedBox(height:12),
+        TextField(controller:p,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Preço em reais')),
+        const SizedBox(height:12),
+        TextField(controller:m,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Duração em minutos')),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar alterações'))],
+    ));
+    final price=double.tryParse(p.text.replaceAll(',','.'));
+    final mins=int.tryParse(m.text);
+    if(ok==true&&n.text.trim().isNotEmpty&&price!=null&&price>=0&&mins!=null&&mins>0){
+      setState((){final i=services.indexWhere((e)=>e.id==current.id);if(i>=0)services[i]=Service(current.id,n.text.trim(),price,mins);});
+      await save();msg('Serviço atualizado. O valor dos agendamentos antigos foi preservado.');
+    } else if(ok==true){msg('Confira o nome, o preço e a duração informados.');}
+  }
+  Future<void> deleteService(Service current) async {
+    final linked=appointments.any((a)=>a.serviceId==current.id);
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+      title:const Text('Excluir serviço?'),
+      content:Text(linked?'Os agendamentos e o histórico serão mantidos com os valores já registrados, mas deixarão de mostrar o nome deste serviço.':'Esta ação não poderá ser desfeita.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),style:FilledButton.styleFrom(backgroundColor:Colors.red.shade700),child:const Text('Excluir'))],
+    ));
+    if(ok==true){setState(()=>services.removeWhere((e)=>e.id==current.id));await save();msg('Serviço excluído.');}
   }
   Future<void> addAppointment() async {
     if(clients.isEmpty||services.isEmpty){msg('Cadastre uma cliente e um serviço antes de agendar.');return;}
@@ -178,11 +235,26 @@ class _AgendaHomeState extends State<AgendaHome> {
   Widget clientsPage()=>clients.isEmpty?empty(Icons.people_outline,'Nenhuma cliente cadastrada','Adicione suas clientes para organizar os atendimentos.'):ListView(padding:const EdgeInsets.all(20),children:[
     Text(clients.length.toString()+' clientes cadastradas',style:const TextStyle(color:muted)),const SizedBox(height:12),
     ...clients.map((c)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:Row(children:[
-      CircleAvatar(backgroundColor:gold.withOpacity(.15),foregroundColor:gold,child:Text(c.name[0].toUpperCase())),const SizedBox(width:13),
+      CircleAvatar(backgroundColor:gold.withOpacity(.15),foregroundColor:gold,child:Text(c.name.isEmpty?'?':c.name[0].toUpperCase())),const SizedBox(width:13),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(c.name,style:const TextStyle(fontWeight:FontWeight.w600)),const SizedBox(height:4),Text(c.phone.isEmpty?'Sem telefone informado':c.phone,style:const TextStyle(color:muted,fontSize:12))])),
+      PopupMenuButton<String>(onSelected:(v){if(v=='edit')editClient(c);if(v=='delete')deleteClient(c);},itemBuilder:(_)=>const [
+        PopupMenuItem(value:'edit',child:Row(children:[Icon(Icons.edit_outlined,size:18),SizedBox(width:8),Text('Editar')])),
+        PopupMenuItem(value:'delete',child:Row(children:[Icon(Icons.delete_outline,size:18,color:Colors.redAccent),SizedBox(width:8),Text('Excluir')])),
+      ]),
     ]))),
   ]);
   Widget servicesPage()=>services.isEmpty?empty(Icons.spa_outlined,'Cadastre seus serviços','Informe o nome, o preço e a duração de cada atendimento.'):ListView(padding:const EdgeInsets.all(20),children:[
+    ...services.map((s)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:Row(children:[
+      CircleAvatar(backgroundColor:gold.withOpacity(.13),child:const Icon(Icons.spa,color:gold)),const SizedBox(width:13),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(s.name,style:const TextStyle(fontWeight:FontWeight.w600)),Text(s.minutes.toString()+' minutos',style:const TextStyle(color:muted,fontSize:12))])),
+      Text(cash(s.price),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
+      PopupMenuButton<String>(onSelected:(v){if(v=='edit')editService(s);if(v=='delete')deleteService(s);},itemBuilder:(_)=>const [
+        PopupMenuItem(value:'edit',child:Row(children:[Icon(Icons.edit_outlined,size:18),SizedBox(width:8),Text('Editar')])),
+        PopupMenuItem(value:'delete',child:Row(children:[Icon(Icons.delete_outline,size:18,color:Colors.redAccent),SizedBox(width:8),Text('Excluir')])),
+      ]),
+    ]))),
+  ]);
+services.isEmpty?empty(Icons.spa_outlined,'Cadastre seus serviços','Informe o nome, o preço e a duração de cada atendimento.'):ListView(padding:const EdgeInsets.all(20),children:[
     ...services.map((s)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:Row(children:[
       CircleAvatar(backgroundColor:gold.withOpacity(.13),child:const Icon(Icons.spa,color:gold)),const SizedBox(width:13),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(s.name,style:const TextStyle(fontWeight:FontWeight.w600)),Text(s.minutes.toString()+' minutos',style:const TextStyle(color:muted,fontSize:12))])),
