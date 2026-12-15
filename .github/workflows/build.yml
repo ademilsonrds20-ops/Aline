@@ -50,6 +50,42 @@ jobs:
           p.write_text(s)
           PY
 
+
+      - name: Ativar compatibilidade das notificações
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          if "isCoreLibraryDesugaringEnabled = true" not in s:
+              if "compileOptions {" in s:
+                  s = s.replace(
+                      "compileOptions {",
+                      "compileOptions {\\n        isCoreLibraryDesugaringEnabled = true",
+                      1
+                  )
+              else:
+                  s = s.replace(
+                      "android {",
+                      """android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+                  isCoreLibraryDesugaringEnabled = true
+              }
+          """,
+                      1
+                  )
+          if "desugar_jdk_libs" not in s:
+              s += '''
+          
+          dependencies {
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+          }
+          '''
+          p.write_text(s)
+          PY
+
       - name: Configurar assinatura permanente
         env:
           KEYSTORE_BASE64: ${{ secrets.ALINE_KEYSTORE_BASE64 }}
