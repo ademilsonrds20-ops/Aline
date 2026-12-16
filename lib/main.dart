@@ -462,6 +462,7 @@ class _AgendaHomeState extends State<AgendaHome> {
     final sessionsController=TextEditingController(text:'10');
     final pacotePriceController=TextEditingController();
     final weekdays=<int>{};
+    final weekdayTimes=<int,TimeOfDay>{};
     const weekdayLabels=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
     final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
       title:const Text('Novo agendamento'),
@@ -470,7 +471,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         const SizedBox(height:12),
         DropdownButtonFormField<Service>(value:selectedService,isExpanded:true,decoration:const InputDecoration(labelText:'Serviço'),items:services.map((e)=>DropdownMenuItem(value:e,child:Text(e.name+' • '+cash(e.price)))).toList(),onChanged:(v){if(v!=null)refresh(()=>selectedService=v);}),
         ListTile(contentPadding:EdgeInsets.zero,title:const Text('Data'),subtitle:Text(dateText(selectedDate)+' • período do pacote'),trailing:const Icon(Icons.calendar_month,color:gold),onTap:()async{final d=await showDatePicker(context:c,initialDate:selectedDate,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)refresh(()=>selectedDate=d);}),
-        ListTile(contentPadding:EdgeInsets.zero,title:const Text('Horário'),subtitle:Text(selectedTime.format(c)),trailing:const Icon(Icons.schedule,color:gold),onTap:()async{final t=await showTimePicker(context:c,initialTime:selectedTime);if(t!=null)refresh(()=>selectedTime=t);}),
+        if(!pacoteMode) ListTile(contentPadding:EdgeInsets.zero,title:const Text('Horário'),subtitle:Text(selectedTime.format(c)),trailing:const Icon(Icons.schedule,color:gold),onTap:()async{final t=await showTimePicker(context:c,initialTime:selectedTime);if(t!=null)refresh(()=>selectedTime=t);}),
         const Divider(height:24),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Pacote de sessões'),subtitle:const Text('Agendar várias sessões no mesmo mês'),value:pacoteMode,onChanged:(v)=>refresh(()=>pacoteMode=v)),
         if(pacoteMode)...[
@@ -480,8 +481,35 @@ class _AgendaHomeState extends State<AgendaHome> {
           const SizedBox(height:8),
           Wrap(spacing:6,runSpacing:4,children:List.generate(7,(i){
             final weekday=i+1;
-            return FilterChip(label:Text(weekdayLabels[i]),selected:weekdays.contains(weekday),onSelected:(selected)=>refresh(()=>selected?weekdays.add(weekday):weekdays.remove(weekday)));
+            return FilterChip(
+              label:Text(weekdayLabels[i]),
+              selected:weekdays.contains(weekday),
+              onSelected:(selected)=>refresh((){
+                if(selected){
+                  weekdays.add(weekday);
+                  weekdayTimes.putIfAbsent(weekday,()=>selectedTime);
+                }else{
+                  weekdays.remove(weekday);
+                  weekdayTimes.remove(weekday);
+                }
+              }),
+            );
           })),
+          if(weekdays.isNotEmpty)...[
+            const SizedBox(height:8),
+            const Align(alignment:Alignment.centerLeft,child:Text('Horário de cada dia',style:TextStyle(color:muted,fontSize:13))),
+            ...weekdays.toList()..sort().map((weekday)=>ListTile(
+              contentPadding:EdgeInsets.zero,
+              dense:true,
+              title:Text(weekdayLabels[weekday-1]),
+              subtitle:Text((weekdayTimes[weekday]??selectedTime).format(c)),
+              trailing:const Icon(Icons.schedule,color:gold),
+              onTap:()async{
+                final chosen=await showTimePicker(context:c,initialTime:weekdayTimes[weekday]??selectedTime);
+                if(chosen!=null)refresh(()=>weekdayTimes[weekday]=chosen);
+              },
+            )),
+          ],
           const SizedBox(height:12),
           TextField(controller:pacotePriceController,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:'Valor total do pacote (R\$)',hintText:'Padrão: '+cash(selectedService.price*(int.tryParse(sessionsController.text)??10)))),
           const SizedBox(height:6),
@@ -505,13 +533,17 @@ class _AgendaHomeState extends State<AgendaHome> {
         if(totalPrice==null||totalPrice<0){msg('Informe um valor total válido para o pacote.');return;}
         // Gera as sessões nos dias escolhidos, atravessando os meses
         // necessários até completar a quantidade contratada.
-        final selectedDates=<DateTime>[];
-        for(var current=d;selectedDates.length<pacoteSessions;current=current.add(const Duration(days:1))){
-          if(weekdays.contains(current.weekday))selectedDates.add(current);
+        final selectedSessions=<MapEntry<DateTime,String>>[];
+        for(var current=d;selectedSessions.length<pacoteSessions;current=current.add(const Duration(days:1))){
+          if(weekdays.contains(current.weekday)){
+            final selectedWeekdayTime=weekdayTimes[current.weekday]??selectedTime;
+            final sessionTime=selectedWeekdayTime.hour.toString().padLeft(2,'0')+':'+selectedWeekdayTime.minute.toString().padLeft(2,'0');
+            selectedSessions.add(MapEntry(current,sessionTime));
+          }
         }
-        for(final date in selectedDates){
-          if(hasScheduleConflict(date,time,selectedService)){
-            msg('Conflito na data ${dateText(date)} às $time. Nenhuma sessão foi criada. Escolha outro horário ou dias.');
+        for(final session in selectedSessions){
+          if(hasScheduleConflict(session.key,session.value,selectedService)){
+            msg('Conflito na data ${dateText(session.key)} às ${session.value}. Nenhuma sessão foi criada. Ajuste o horário desse dia ou escolha outra data.');
             return;
           }
         }
@@ -519,10 +551,10 @@ class _AgendaHomeState extends State<AgendaHome> {
         final perSession=totalPrice/pacoteSessions;
         setState((){
           // Abre a agenda na primeira data efetivamente gerada.
-          day=selectedDates.first;
-          for(var i=0;i<selectedDates.length;i++){
-            final date=selectedDates[i];
-            appointments.add(Appointment('${pacoteId}_$i',selectedClient.id,selectedService.id,date,time,perSession,pacoteId:pacoteId,pacoteSession:i+1,pacoteTotal:pacoteSessions));
+          day=selectedSessions.first.key;
+          for(var i=0;i<selectedSessions.length;i++){
+            final session=selectedSessions[i];
+            appointments.add(Appointment('${pacoteId}_$i',selectedClient.id,selectedService.id,session.key,session.value,perSession,pacoteId:pacoteId,pacoteSession:i+1,pacoteTotal:pacoteSessions));
           }
         });
       }
