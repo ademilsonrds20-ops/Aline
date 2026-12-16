@@ -674,7 +674,16 @@ class _AgendaHomeState extends State<AgendaHome> {
       else ...list.map((a)=>Container(margin:const EdgeInsets.only(bottom:11),padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFF303239))),child:Row(children:[
         Container(width:4,height:60,decoration:BoxDecoration(color:a.done?Colors.greenAccent:gold,borderRadius:BorderRadius.circular(5))),
         const SizedBox(width:13),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a.time,style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),const SizedBox(height:5),Text(cash(a.price),style:const TextStyle(color:muted,fontSize:12))]),
-        const SizedBox(width:15),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(client(a.clientId),style:const TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:4),Text(service(a.serviceId),style:const TextStyle(color:muted,fontSize:12)),if(a.pacoteTotal>0)Text('Pacote • sessão ${a.pacoteSession}/${a.pacoteTotal}',style:const TextStyle(color:gold,fontSize:11)),if(a.done)const Text('Concluído',style:TextStyle(color:Colors.greenAccent,fontSize:11))])),
+        const SizedBox(width:15),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(client(a.clientId),style:const TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:4),Text(service(a.serviceId),style:const TextStyle(color:muted,fontSize:12)),if(a.pacoteTotal>0)Container(
+          margin:const EdgeInsets.only(top:6),
+          padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
+          decoration:BoxDecoration(color:gold.withOpacity(.16),borderRadius:BorderRadius.circular(8),border:Border.all(color:gold.withOpacity(.55))),
+          child:Row(mainAxisSize:MainAxisSize.min,children:[
+            const Icon(Icons.workspace_premium,color:gold,size:13),
+            const SizedBox(width:5),
+            Text('PACOTE VENDIDO • ${a.pacoteSession}/${a.pacoteTotal}',style:const TextStyle(color:gold,fontSize:10,fontWeight:FontWeight.bold)),
+          ]),
+        ),if(a.done)const Text('Concluído',style:TextStyle(color:Colors.greenAccent,fontSize:11))])),
         PopupMenuButton<String>(onSelected:(v){if(v=='edit')editAppointment(a);if(v=='done')toggle(a);if(v=='delete')delete(a);if(v=='cancelPacote')cancelPacote(a);},itemBuilder:(_)=>[const PopupMenuItem(value:'edit',child:Text('Editar agendamento')),PopupMenuItem(value:'done',child:Text(a.done?'Reabrir':'Marcar concluído')),if(a.pacoteId.isNotEmpty)const PopupMenuItem(value:'cancelPacote',child:Row(children:[Icon(Icons.cancel_outlined,size:18,color:Colors.redAccent),SizedBox(width:8),Text('Cancelar contrato do pacote',style:TextStyle(color:Colors.redAccent))])),const PopupMenuItem(value:'delete',child:Text('Excluir'))]),
       ]))),
     ]);
@@ -756,6 +765,61 @@ class _AgendaHomeState extends State<AgendaHome> {
                                   : c.phone,
                                   style: const TextStyle(
                                       color: muted, fontSize: 12)),
+                              ...appointments
+                                  .where((a) =>
+                                      a.clientId == c.id &&
+                                      a.pacoteId.isNotEmpty &&
+                                      appointments.indexWhere((item) =>
+                                          item.pacoteId == a.pacoteId) ==
+                                      appointments.indexOf(a))
+                                  .map((pacote) {
+                                final sessoesConcluidas = appointments
+                                    .where((item) =>
+                                        item.pacoteId == pacote.pacoteId &&
+                                        item.done)
+                                    .length;
+                                return Container(
+                                  width: double.infinity,
+                                  margin: const EdgeInsets.only(top: 10),
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: gold.withOpacity(.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                        color: gold.withOpacity(.65)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Row(children: [
+                                        Icon(Icons.workspace_premium,
+                                            color: gold, size: 16),
+                                        SizedBox(width: 6),
+                                        Text('PACOTE VENDIDO',
+                                            style: TextStyle(
+                                                color: gold,
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                letterSpacing: .5)),
+                                      ]),
+                                      const SizedBox(height: 5),
+                                      Text(
+                                        '${pacote.pacoteTotal} sessões contratadas',
+                                        style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600),
+                                      ),
+                                      Text(
+                                        '$sessoesConcluidas de ${pacote.pacoteTotal} sessões concluídas',
+                                        style: const TextStyle(
+                                            color: muted, fontSize: 11),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
                               if (c.cpf.isNotEmpty)
                                 Text('CPF: ${c.cpf}',
                                     style: const TextStyle(
