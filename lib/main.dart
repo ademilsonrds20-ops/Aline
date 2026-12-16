@@ -33,28 +33,6 @@ class NotificationService {
     await android?.requestExactAlarmsPermission();
   }
 
-  static Future<String> testNow() async {
-    try {
-      await _plugin.show(
-        2147483000,
-        'Teste de notificação',
-        'As notificações da Agenda Aline estão funcionando.',
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'lembretes_agenda',
-            'Lembretes da agenda',
-            channelDescription: 'Avisos sobre os horários dos atendimentos',
-            importance: Importance.high,
-            priority: Priority.high,
-          ),
-        ),
-      );
-      return 'Teste enviado. A notificação imediata foi exibida.';
-    } catch (e) {
-      return 'Erro ao enviar o teste: $e';
-    }
-  }
-
   static int _notificationId(String id) {
     final parsed = int.tryParse(id);
     return (parsed ??
@@ -646,15 +624,6 @@ class _AgendaHomeState extends State<AgendaHome> {
     return Scaffold(
       appBar:AppBar(title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Aline Massoterapeuta',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text(titles[page],style:const TextStyle(fontSize:12,color:muted))]),
         actions:[
-          IconButton(
-            tooltip: 'Testar notificações',
-            onPressed: () async {
-              await NotificationService.requestPermission();
-              final result = await NotificationService.testNow();
-              if (mounted) msg(result);
-            },
-            icon: const Icon(Icons.notifications_active_outlined),
-          ),
           if(page==0)IconButton(onPressed:()async{final d=await showDatePicker(context:context,initialDate:day,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)setState(()=>day=d);},icon:const Icon(Icons.calendar_month))
         ]),
       body:loading?const Center(child:CircularProgressIndicator(color:gold)):IndexedStack(index:page,children:[agenda(),clientsPage(),servicesPage(),historyPage(),financePage(),packagesPage()]),
