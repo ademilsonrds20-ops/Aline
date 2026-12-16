@@ -238,7 +238,7 @@ class AgendaHome extends StatefulWidget {
 }
 class _AgendaHomeState extends State<AgendaHome> {
   int page=0; bool loading=true; DateTime day=DateTime.now();
-  final PageController _calendarController=PageController(initialPage:10000);
+  final PageController _calendarController=PageController(initialPage:10000,viewportFraction:1/7);
   int _calendarPageIndex=10000;
   String clientSearch = '';
   List<Client> clients=[]; List<Service> services=[]; List<Appointment> appointments=[];
@@ -663,50 +663,67 @@ class _AgendaHomeState extends State<AgendaHome> {
       ]),
       SizedBox(
         height:68,
-        child:PageView.builder(
-          controller:_calendarController,
-          itemCount:20000,
-          onPageChanged:(index){
-            final difference=index-_calendarPageIndex;
-            if(difference!=0)setState((){
-              day=day.add(Duration(days:difference));
-              _calendarPageIndex=index;
-            });
-          },
-          itemBuilder:(context,index){
-            final pageDate=day.add(Duration(days:index-_calendarPageIndex));
-            final startDate=pageDate.subtract(const Duration(days:3));
-            return Row(children:List.generate(7,(i){
-              final d=startDate.add(Duration(days:i));
-              final selected=d.year==pageDate.year&&d.month==pageDate.month&&d.day==pageDate.day;
-              final count=appointments.where((a)=>a.date.year==d.year&&a.date.month==d.month&&a.date.day==d.day).length;
-              return Expanded(child:Padding(
-                padding:const EdgeInsets.symmetric(horizontal:2),
-                child:InkWell(
-                  borderRadius:BorderRadius.circular(12),
-                  onTap:(){
-                    final delta=d.difference(pageDate).inDays;
-                    if(delta!=0)_moveCalendar(delta);
+        child:ClipRect(
+          child:LayoutBuilder(builder:(context,constraints){
+            final tileWidth=constraints.maxWidth/7;
+            return Stack(
+              alignment:Alignment.center,
+              children:[
+                PageView.builder(
+                  controller:_calendarController,
+                  itemCount:20000,
+                  onPageChanged:(index){
+                    final difference=index-_calendarPageIndex;
+                    if(difference!=0)setState((){
+                      day=day.add(Duration(days:difference));
+                      _calendarPageIndex=index;
+                    });
                   },
-                  child:Container(
-                    padding:const EdgeInsets.symmetric(vertical:10),
-                    decoration:BoxDecoration(
-                      color:selected?gold.withOpacity(.18):panel,
-                      borderRadius:BorderRadius.circular(12),
-                      border:selected?Border.all(color:gold):null
+                  itemBuilder:(context,index){
+                    final d=day.add(Duration(days:index-_calendarPageIndex));
+                    final count=appointments.where((a)=>a.date.year==d.year&&a.date.month==d.month&&a.date.day==d.day).length;
+                    return Padding(
+                      padding:const EdgeInsets.symmetric(horizontal:2),
+                      child:InkWell(
+                        borderRadius:BorderRadius.circular(12),
+                        onTap:(){
+                          final delta=index-_calendarPageIndex;
+                          if(delta!=0)_moveCalendar(delta);
+                        },
+                        child:Container(
+                          padding:const EdgeInsets.symmetric(vertical:10),
+                          decoration:BoxDecoration(
+                            color:panel,
+                            borderRadius:BorderRadius.circular(12),
+                          ),
+                          child:Column(children:[
+                            Text(const ['SEG','TER','QUA','QUI','SEX','SÁB','DOM'][d.weekday-1],style:const TextStyle(fontSize:9,color:muted,fontWeight:FontWeight.w600)),
+                            const SizedBox(height:5),
+                            Text(d.day.toString(),style:const TextStyle(fontWeight:FontWeight.bold,color:Colors.white)),
+                            const SizedBox(height:4),
+                            Container(width:5,height:5,decoration:BoxDecoration(color:count>0?gold:Colors.transparent,shape:BoxShape.circle)),
+                          ])
+                        )
+                      )
+                    );
+                  }
+                ),
+                IgnorePointer(
+                  child:SizedBox(
+                    width:tileWidth-4,
+                    height:68,
+                    child:Container(
+                      decoration:BoxDecoration(
+                        color:gold.withOpacity(.18),
+                        borderRadius:BorderRadius.circular(12),
+                        border:Border.all(color:gold,width:1.4),
+                      ),
                     ),
-                    child:Column(children:[
-                      Text(const ['SEG','TER','QUA','QUI','SEX','SÁB','DOM'][d.weekday-1],style:TextStyle(fontSize:9,color:selected?gold:muted,fontWeight:FontWeight.w600)),
-                      const SizedBox(height:5),
-                      Text(d.day.toString(),style:TextStyle(fontWeight:FontWeight.bold,color:selected?gold:Colors.white)),
-                      const SizedBox(height:4),
-                      Container(width:5,height:5,decoration:BoxDecoration(color:count>0?gold:Colors.transparent,shape:BoxShape.circle)),
-                    ])
-                  )
-                )
-              ));
-            }));
-          }
+                  ),
+                ),
+              ],
+            );
+          })
         )
       ),
       const SizedBox(height:12),
