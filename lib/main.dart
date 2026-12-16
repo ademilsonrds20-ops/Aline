@@ -498,7 +498,7 @@ class _AgendaHomeState extends State<AgendaHome> {
           if(weekdays.isNotEmpty)...[
             const SizedBox(height:8),
             const Align(alignment:Alignment.centerLeft,child:Text('Horário de cada dia',style:TextStyle(color:muted,fontSize:13))),
-            ...weekdays.toList()..sort().map((weekday)=>ListTile(
+            ...(weekdays.toList()..sort()).map((weekday)=>ListTile(
               contentPadding:EdgeInsets.zero,
               dense:true,
               title:Text(weekdayLabels[weekday-1]),
