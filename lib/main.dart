@@ -228,14 +228,14 @@ class Service {
   factory Service.from(Map<String,dynamic> j) => Service(j['id'],j['name'],(j['price'] as num).toDouble(),(j['minutes'] as num).toInt());
 }
 class Appointment {
-  Appointment(this.id,this.clientId,this.serviceId,this.date,this.time,this.price,{this.done=false,this.comboId='',this.comboSession=0,this.comboTotal=0});
-  final String id,clientId,serviceId,time,comboId;
+  Appointment(this.id,this.clientId,this.serviceId,this.date,this.time,this.price,{this.done=false,this.pacoteId='',this.pacoteSession=0,this.pacoteTotal=0});
+  final String id,clientId,serviceId,time,pacoteId;
   final DateTime date;
   final double price;
-  final int comboSession,comboTotal;
+  final int pacoteSession,pacoteTotal;
   bool done;
-  Map<String,dynamic> json() => {'id':id,'clientId':clientId,'serviceId':serviceId,'date':date.toIso8601String(),'time':time,'price':price,'done':done,'comboId':comboId,'comboSession':comboSession,'comboTotal':comboTotal};
-  factory Appointment.from(Map<String,dynamic> j) => Appointment(j['id'],j['clientId'],j['serviceId'],DateTime.parse(j['date']),j['time'],(j['price'] as num).toDouble(),done:j['done'] ?? false,comboId:j['comboId'] ?? '',comboSession:j['comboSession'] ?? 0,comboTotal:j['comboTotal'] ?? 0);
+  Map<String,dynamic> json() => {'id':id,'clientId':clientId,'serviceId':serviceId,'date':date.toIso8601String(),'time':time,'price':price,'done':done,'pacoteId':pacoteId,'pacoteSession':pacoteSession,'pacoteTotal':pacoteTotal};
+  factory Appointment.from(Map<String,dynamic> j) => Appointment(j['id'],j['clientId'],j['serviceId'],DateTime.parse(j['date']),j['time'],(j['price'] as num).toDouble(),done:j['done'] ?? false,pacoteId:j['pacoteId'] ?? '',pacoteSession:j['pacoteSession'] ?? 0,pacoteTotal:j['pacoteTotal'] ?? 0);
 }
 
 class CpfInputFormatter extends TextInputFormatter {
@@ -457,10 +457,10 @@ class _AgendaHomeState extends State<AgendaHome> {
     if(clients.isEmpty||services.isEmpty){msg('Cadastre uma cliente e um serviço antes de agendar.');return;}
     Client selectedClient=clients.first; Service selectedService=services.first;
     DateTime selectedDate=day; TimeOfDay selectedTime=TimeOfDay.now();
-    bool comboMode=false;
-    int comboSessions=10;
+    bool pacoteMode=false;
+    int pacoteSessions=10;
     final sessionsController=TextEditingController(text:'10');
-    final comboPriceController=TextEditingController();
+    final pacotePriceController=TextEditingController();
     final weekdays=<int>{};
     const weekdayLabels=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
     final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
@@ -469,12 +469,12 @@ class _AgendaHomeState extends State<AgendaHome> {
         DropdownButtonFormField<Client>(value:selectedClient,isExpanded:true,decoration:const InputDecoration(labelText:'Cliente'),items:clients.map((e)=>DropdownMenuItem(value:e,child:Text(e.name))).toList(),onChanged:(v){if(v!=null)refresh(()=>selectedClient=v);}),
         const SizedBox(height:12),
         DropdownButtonFormField<Service>(value:selectedService,isExpanded:true,decoration:const InputDecoration(labelText:'Serviço'),items:services.map((e)=>DropdownMenuItem(value:e,child:Text(e.name+' • '+cash(e.price)))).toList(),onChanged:(v){if(v!=null)refresh(()=>selectedService=v);}),
-        ListTile(contentPadding:EdgeInsets.zero,title:const Text('Data'),subtitle:Text(dateText(selectedDate)+' • mês do combo'),trailing:const Icon(Icons.calendar_month,color:gold),onTap:()async{final d=await showDatePicker(context:c,initialDate:selectedDate,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)refresh(()=>selectedDate=d);}),
+        ListTile(contentPadding:EdgeInsets.zero,title:const Text('Data'),subtitle:Text(dateText(selectedDate)+' • período do pacote'),trailing:const Icon(Icons.calendar_month,color:gold),onTap:()async{final d=await showDatePicker(context:c,initialDate:selectedDate,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)refresh(()=>selectedDate=d);}),
         ListTile(contentPadding:EdgeInsets.zero,title:const Text('Horário'),subtitle:Text(selectedTime.format(c)),trailing:const Icon(Icons.schedule,color:gold),onTap:()async{final t=await showTimePicker(context:c,initialTime:selectedTime);if(t!=null)refresh(()=>selectedTime=t);}),
         const Divider(height:24),
-        SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Combo de sessões'),subtitle:const Text('Agendar várias sessões no mesmo mês'),value:comboMode,onChanged:(v)=>refresh(()=>comboMode=v)),
-        if(comboMode)...[
-          TextField(controller:sessionsController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Quantidade de sessões',hintText:'Ex.: 10'),onChanged:(v)=>comboSessions=int.tryParse(v)??0),
+        SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Pacote de sessões'),subtitle:const Text('Agendar várias sessões no mesmo mês'),value:pacoteMode,onChanged:(v)=>refresh(()=>pacoteMode=v)),
+        if(pacoteMode)...[
+          TextField(controller:sessionsController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Quantidade de sessões',hintText:'Ex.: 10'),onChanged:(v)=>pacoteSessions=int.tryParse(v)??0),
           const SizedBox(height:12),
           const Align(alignment:Alignment.centerLeft,child:Text('Dias da semana (obrigatório)',style:TextStyle(color:muted,fontSize:13))),
           const SizedBox(height:8),
@@ -483,30 +483,30 @@ class _AgendaHomeState extends State<AgendaHome> {
             return FilterChip(label:Text(weekdayLabels[i]),selected:weekdays.contains(weekday),onSelected:(selected)=>refresh(()=>selected?weekdays.add(weekday):weekdays.remove(weekday)));
           })),
           const SizedBox(height:12),
-          TextField(controller:comboPriceController,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:'Valor total do combo (R\$)',hintText:'Padrão: '+cash(selectedService.price*(int.tryParse(sessionsController.text)??10)))),
+          TextField(controller:pacotePriceController,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:'Valor total do pacote (R\$)',hintText:'Padrão: '+cash(selectedService.price*(int.tryParse(sessionsController.text)??10)))),
           const SizedBox(height:6),
           const Text('O app distribuirá as sessões nos dias escolhidos, a partir da data selecionada, inclusive nos meses seguintes até completar a quantidade, e impedirá horários conflitantes.',style:TextStyle(color:muted,fontSize:12)),
         ],
       ])),
-      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(comboMode?'Gerar sessões':'Agendar'))],
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(pacoteMode?'Gerar sessões':'Agendar'))],
     )));
     if(ok==true){
       final d=DateTime(selectedDate.year,selectedDate.month,selectedDate.day);
       final time=selectedTime.hour.toString().padLeft(2,'0')+':'+selectedTime.minute.toString().padLeft(2,'0');
-      if(!comboMode){
+      if(!pacoteMode){
         if(hasScheduleConflict(d,time,selectedService)){msg('Esse horário já está ocupado. Escolha outro horário.');return;}
         setState((){day=d;appointments.add(Appointment(DateTime.now().microsecondsSinceEpoch.toString(),selectedClient.id,selectedService.id,d,time,selectedService.price));});
       } else {
-        comboSessions=int.tryParse(sessionsController.text)??0;
-        if(comboSessions<1||comboSessions>60){msg('Informe de 1 a 60 sessões para o combo.');return;}
+        pacoteSessions=int.tryParse(sessionsController.text)??0;
+        if(pacoteSessions<1||pacoteSessions>60){msg('Informe de 1 a 60 sessões para o pacote.');return;}
         if(weekdays.isEmpty){msg('Selecione pelo menos um dia da semana.');return;}
-        final totalText=comboPriceController.text.trim().replaceAll(',','.');
-        final totalPrice=totalText.isEmpty?selectedService.price*comboSessions:double.tryParse(totalText);
-        if(totalPrice==null||totalPrice<0){msg('Informe um valor total válido para o combo.');return;}
+        final totalText=pacotePriceController.text.trim().replaceAll(',','.');
+        final totalPrice=totalText.isEmpty?selectedService.price*pacoteSessions:double.tryParse(totalText);
+        if(totalPrice==null||totalPrice<0){msg('Informe um valor total válido para o pacote.');return;}
         // Gera as sessões nos dias escolhidos, atravessando os meses
         // necessários até completar a quantidade contratada.
         final selectedDates=<DateTime>[];
-        for(var current=d;selectedDates.length<comboSessions;current=current.add(const Duration(days:1))){
+        for(var current=d;selectedDates.length<pacoteSessions;current=current.add(const Duration(days:1))){
           if(weekdays.contains(current.weekday))selectedDates.add(current);
         }
         for(final date in selectedDates){
@@ -515,19 +515,19 @@ class _AgendaHomeState extends State<AgendaHome> {
             return;
           }
         }
-        final comboId=DateTime.now().microsecondsSinceEpoch.toString();
-        final perSession=totalPrice/comboSessions;
+        final pacoteId=DateTime.now().microsecondsSinceEpoch.toString();
+        final perSession=totalPrice/pacoteSessions;
         setState((){
           // Abre a agenda na primeira data efetivamente gerada.
           day=selectedDates.first;
           for(var i=0;i<selectedDates.length;i++){
             final date=selectedDates[i];
-            appointments.add(Appointment('${comboId}_$i',selectedClient.id,selectedService.id,date,time,perSession,comboId:comboId,comboSession:i+1,comboTotal:comboSessions));
+            appointments.add(Appointment('${pacoteId}_$i',selectedClient.id,selectedService.id,date,time,perSession,pacoteId:pacoteId,pacoteSession:i+1,pacoteTotal:pacoteSessions));
           }
         });
       }
       await save();await NotificationService.sync(appointments, clients, services);
-      msg(comboMode?'Combo criado com ${comboSessions} sessões.':'Agendamento realizado.');
+      msg(pacoteMode?'Pacote criado com ${pacoteSessions} sessões.':'Agendamento realizado.');
     }
   }
   Future<void> editAppointment(Appointment current) async {
@@ -554,34 +554,34 @@ class _AgendaHomeState extends State<AgendaHome> {
       if(hasScheduleConflict(date,time,selectedService,exceptId:current.id)){msg('Esse horário já está ocupado. Escolha outro horário.');return;}
       setState((){
         final i=appointments.indexWhere((e)=>e.id==current.id);
-        if(i>=0)appointments[i]=Appointment(current.id,selectedClient.id,selectedService.id,date,time,selectedService.price,done:current.done,comboId:current.comboId,comboSession:current.comboSession,comboTotal:current.comboTotal);
+        if(i>=0)appointments[i]=Appointment(current.id,selectedClient.id,selectedService.id,date,time,selectedService.price,done:current.done,pacoteId:current.pacoteId,pacoteSession:current.pacoteSession,pacoteTotal:current.pacoteTotal);
         day=date;
       });
       await save();await NotificationService.sync(appointments, clients, services);msg('Agendamento atualizado.');
     }
   }
-  Future<void> cancelCombo(Appointment appointment) async {
-    if (appointment.comboId.isEmpty) return;
+  Future<void> cancelPacote(Appointment appointment) async {
+    if (appointment.pacoteId.isEmpty) return;
 
-    final comboAppointments = appointments
-        .where((item) => item.comboId == appointment.comboId)
+    final pacoteAppointments = appointments
+        .where((item) => item.pacoteId == appointment.pacoteId)
         .toList();
-    final remaining = comboAppointments.where((item) => !item.done).length;
-    final completed = comboAppointments.where((item) => item.done).length;
+    final remaining = pacoteAppointments.where((item) => !item.done).length;
+    final completed = pacoteAppointments.where((item) => item.done).length;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Cancelar contrato do combo?'),
+        title: const Text('Cancelar contrato do pacote?'),
         content: Text(
-          'Serão removidas as $remaining sessões ainda não concluídas deste combo. '
+          'Serão removidas as $remaining sessões ainda não concluídas deste pacote. '
           '${completed > 0 ? 'As $completed sessões já concluídas serão mantidas no histórico e no financeiro.' : 'Nenhuma sessão concluída será removida.'} '
           'Essa ação não poderá ser desfeita.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Manter combo'),
+            child: const Text('Manter pacote'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -598,12 +598,12 @@ class _AgendaHomeState extends State<AgendaHome> {
 
     setState(() {
       appointments.removeWhere(
-        (item) => item.comboId == appointment.comboId && !item.done,
+        (item) => item.pacoteId == appointment.pacoteId && !item.done,
       );
     });
     await save();
     await NotificationService.sync(appointments, clients, services);
-    msg('Contrato do combo cancelado. As sessões concluídas foram preservadas.');
+    msg('Contrato do pacote cancelado. As sessões concluídas foram preservadas.');
   }
 
   Future<void> toggle(Appointment a) async {setState(()=>a.done=!a.done);await save();await NotificationService.sync(appointments, clients, services);}
@@ -674,8 +674,8 @@ class _AgendaHomeState extends State<AgendaHome> {
       else ...list.map((a)=>Container(margin:const EdgeInsets.only(bottom:11),padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFF303239))),child:Row(children:[
         Container(width:4,height:60,decoration:BoxDecoration(color:a.done?Colors.greenAccent:gold,borderRadius:BorderRadius.circular(5))),
         const SizedBox(width:13),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a.time,style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),const SizedBox(height:5),Text(cash(a.price),style:const TextStyle(color:muted,fontSize:12))]),
-        const SizedBox(width:15),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(client(a.clientId),style:const TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:4),Text(service(a.serviceId),style:const TextStyle(color:muted,fontSize:12)),if(a.comboTotal>0)Text('Combo • sessão ${a.comboSession}/${a.comboTotal}',style:const TextStyle(color:gold,fontSize:11)),if(a.done)const Text('Concluído',style:TextStyle(color:Colors.greenAccent,fontSize:11))])),
-        PopupMenuButton<String>(onSelected:(v){if(v=='edit')editAppointment(a);if(v=='done')toggle(a);if(v=='delete')delete(a);if(v=='cancelCombo')cancelCombo(a);},itemBuilder:(_)=>[const PopupMenuItem(value:'edit',child:Text('Editar agendamento')),PopupMenuItem(value:'done',child:Text(a.done?'Reabrir':'Marcar concluído')),if(a.comboId.isNotEmpty)const PopupMenuItem(value:'cancelCombo',child:Row(children:[Icon(Icons.cancel_outlined,size:18,color:Colors.redAccent),SizedBox(width:8),Text('Cancelar contrato do combo',style:TextStyle(color:Colors.redAccent))])),const PopupMenuItem(value:'delete',child:Text('Excluir'))]),
+        const SizedBox(width:15),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(client(a.clientId),style:const TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:4),Text(service(a.serviceId),style:const TextStyle(color:muted,fontSize:12)),if(a.pacoteTotal>0)Text('Pacote • sessão ${a.pacoteSession}/${a.pacoteTotal}',style:const TextStyle(color:gold,fontSize:11)),if(a.done)const Text('Concluído',style:TextStyle(color:Colors.greenAccent,fontSize:11))])),
+        PopupMenuButton<String>(onSelected:(v){if(v=='edit')editAppointment(a);if(v=='done')toggle(a);if(v=='delete')delete(a);if(v=='cancelPacote')cancelPacote(a);},itemBuilder:(_)=>[const PopupMenuItem(value:'edit',child:Text('Editar agendamento')),PopupMenuItem(value:'done',child:Text(a.done?'Reabrir':'Marcar concluído')),if(a.pacoteId.isNotEmpty)const PopupMenuItem(value:'cancelPacote',child:Row(children:[Icon(Icons.cancel_outlined,size:18,color:Colors.redAccent),SizedBox(width:8),Text('Cancelar contrato do pacote',style:TextStyle(color:Colors.redAccent))])),const PopupMenuItem(value:'delete',child:Text('Excluir'))]),
       ]))),
     ]);
   }
