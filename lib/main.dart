@@ -646,8 +646,8 @@ class _AgendaHomeState extends State<AgendaHome> {
       Container(padding:const EdgeInsets.all(21),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF302A22),Color(0xFF1C1D21)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.25))),
         child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SEU ESPAÇO DE CUIDADO',style:TextStyle(color:gold,fontSize:10,letterSpacing:1.8)),SizedBox(height:9),Text('Organize seu dia\ncom tranquilidade.',style:TextStyle(fontSize:23,fontWeight:FontWeight.w600,height:1.2))])),
       const SizedBox(height:20),
-      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Agenda do dia',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),TextButton(onPressed:()=>setState(()=>{_dateSlideDirection=DateTime.now().isAfter(day)?1:-1,day=DateTime.now()}),child:const Text('Hoje'))]),
-      Row(children:[IconButton(onPressed:()=>setState(()=>{_dateSlideDirection=-1,day=day.subtract(const Duration(days:1))}),icon:const Icon(Icons.chevron_left)),Expanded(child:Center(child:Text(dateText(day),style:const TextStyle(fontWeight:FontWeight.w600)))),IconButton(onPressed:()=>setState(()=>{_dateSlideDirection=1,day=day.add(const Duration(days:1))}),icon:const Icon(Icons.chevron_right))]),
+      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Agenda do dia',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),TextButton(onPressed:(){setState((){_dateSlideDirection=DateTime.now().isAfter(day)?1:-1;day=DateTime.now();});},child:const Text('Hoje'))]),
+      Row(children:[IconButton(onPressed:(){setState((){_dateSlideDirection=-1;day=day.subtract(const Duration(days:1));});},icon:const Icon(Icons.chevron_left)),Expanded(child:Center(child:Text(dateText(day),style:const TextStyle(fontWeight:FontWeight.w600)))),IconButton(onPressed:(){setState((){_dateSlideDirection=1;day=day.add(const Duration(days:1));});},icon:const Icon(Icons.chevron_right))]),
       Builder(builder:(context){
         final start=day.subtract(const Duration(days:3));
         const labels=['SEG','TER','QUA','QUI','SEX','SÁB','DOM'];
@@ -659,7 +659,7 @@ class _AgendaHomeState extends State<AgendaHome> {
             if(_dateSwipeDelta.abs()>=35){
               final direction=_dateSwipeDelta<0?1:-1;
               _dateSwipeDelta=0;
-              setState(()=>{_dateSlideDirection=direction,day=day.add(Duration(days:direction))});
+              setState((){_dateSlideDirection=direction;day=day.add(Duration(days:direction));});
             }
           },
           onHorizontalDragEnd:(_)=>_dateSwipeDelta=0,
@@ -677,10 +677,10 @@ class _AgendaHomeState extends State<AgendaHome> {
           final count=appointments.where((a)=>a.date.year==d.year&&a.date.month==d.month&&a.date.day==d.day).length;
           return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),child:InkWell(
             borderRadius:BorderRadius.circular(12),
-            onTap:()=>setState(()=>{_dateSlideDirection=d.isAfter(day)?1:-1,day=d}),
+            onTap:(){setState((){_dateSlideDirection=d.isAfter(day)?1:-1;day=d;});},
             child:Container(padding:const EdgeInsets.symmetric(vertical:10),decoration:BoxDecoration(color:selected?gold.withOpacity(.18):panel,borderRadius:BorderRadius.circular(12),border:selected?Border.all(color:gold):null),
               child:Column(children:[
-                Text(labels[i],style:TextStyle(fontSize:9,color:selected?gold:muted,fontWeight:FontWeight.w600)),
+                Text(labels[d.weekday-1],style:TextStyle(fontSize:9,color:selected?gold:muted,fontWeight:FontWeight.w600)),
                 const SizedBox(height:5),
                 Text(d.day.toString(),style:TextStyle(fontWeight:FontWeight.bold,color:selected?gold:Colors.white)),
                 const SizedBox(height:4),
