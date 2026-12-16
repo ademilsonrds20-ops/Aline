@@ -238,10 +238,13 @@ class AgendaHome extends StatefulWidget {
 }
 class _AgendaHomeState extends State<AgendaHome> {
   int page=0; bool loading=true; DateTime day=DateTime.now();
-  double _dateSwipeDelta=0; int _dateSlideDirection=1;
+  final PageController _calendarController=PageController(initialPage:10000);
+  int _calendarPageIndex=10000;
   String clientSearch = '';
   List<Client> clients=[]; List<Service> services=[]; List<Appointment> appointments=[];
   @override void initState(){super.initState(); load();}
+  @override void dispose(){_calendarController.dispose();super.dispose();}
+  void _moveCalendar(int days){_calendarController.animateToPage(_calendarPageIndex+days,duration:const Duration(milliseconds:280),curve:Curves.easeInOutCubic);}
   Future<void> load() async {
     final p=await SharedPreferences.getInstance();
     try {
@@ -646,52 +649,66 @@ class _AgendaHomeState extends State<AgendaHome> {
       Container(padding:const EdgeInsets.all(21),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF302A22),Color(0xFF1C1D21)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.25))),
         child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SEU ESPAÇO DE CUIDADO',style:TextStyle(color:gold,fontSize:10,letterSpacing:1.8)),SizedBox(height:9),Text('Organize seu dia\ncom tranquilidade.',style:TextStyle(fontSize:23,fontWeight:FontWeight.w600,height:1.2))])),
       const SizedBox(height:20),
-      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Agenda do dia',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),TextButton(onPressed:(){setState((){_dateSlideDirection=DateTime.now().isAfter(day)?1:-1;day=DateTime.now();});},child:const Text('Hoje'))]),
-      Row(children:[IconButton(onPressed:(){setState((){_dateSlideDirection=-1;day=day.subtract(const Duration(days:1));});},icon:const Icon(Icons.chevron_left)),Expanded(child:Center(child:Text(dateText(day),style:const TextStyle(fontWeight:FontWeight.w600)))),IconButton(onPressed:(){setState((){_dateSlideDirection=1;day=day.add(const Duration(days:1));});},icon:const Icon(Icons.chevron_right))]),
-      Builder(builder:(context){
-        final start=day.subtract(const Duration(days:3));
-        const labels=['SEG','TER','QUA','QUI','SEX','SÁB','DOM'];
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart:(_)=>_dateSwipeDelta=0,
-          onHorizontalDragUpdate:(details){
-            _dateSwipeDelta+=details.delta.dx;
-            if(_dateSwipeDelta.abs()>=35){
-              final direction=_dateSwipeDelta<0?1:-1;
-              _dateSwipeDelta=0;
-              setState((){_dateSlideDirection=direction;day=day.add(Duration(days:direction));});
-            }
+      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+        const Text('Agenda do dia',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+        TextButton(onPressed:(){
+          final today=DateTime.now();
+          _calendarController.animateToPage(_calendarPageIndex+today.difference(DateTime(day.year,day.month,day.day)).inDays,duration:const Duration(milliseconds:280),curve:Curves.easeInOutCubic);
+        },child:const Text('Hoje'))
+      ]),
+      Row(children:[
+        IconButton(onPressed:()=>_moveCalendar(-1),icon:const Icon(Icons.chevron_left)),
+        Expanded(child:Center(child:Text(dateText(day),style:const TextStyle(fontWeight:FontWeight.w600)))),
+        IconButton(onPressed:()=>_moveCalendar(1),icon:const Icon(Icons.chevron_right))
+      ]),
+      SizedBox(
+        height:68,
+        child:PageView.builder(
+          controller:_calendarController,
+          itemCount:20000,
+          onPageChanged:(index){
+            final difference=index-_calendarPageIndex;
+            if(difference!=0)setState((){
+              day=day.add(Duration(days:difference));
+              _calendarPageIndex=index;
+            });
           },
-          onHorizontalDragEnd:(_)=>_dateSwipeDelta=0,
-          child:AnimatedSwitcher(
-            duration:const Duration(milliseconds:220),
-            switchInCurve:Curves.easeOutCubic,
-            switchOutCurve:Curves.easeInCubic,
-            transitionBuilder:(child,animation)=>SlideTransition(
-              position:Tween<Offset>(begin:Offset(_dateSlideDirection.toDouble(),0),end:Offset.zero).animate(animation),
-              child:child,
-            ),
-            child:Row(key:ValueKey('${day.year}-${day.month}-${day.day}'),children:List.generate(7,(i){
-          final d=start.add(Duration(days:i));
-          final selected=d.year==day.year&&d.month==day.month&&d.day==day.day;
-          final count=appointments.where((a)=>a.date.year==d.year&&a.date.month==d.month&&a.date.day==d.day).length;
-          return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),child:InkWell(
-            borderRadius:BorderRadius.circular(12),
-            onTap:(){setState((){_dateSlideDirection=d.isAfter(day)?1:-1;day=d;});},
-            child:Container(padding:const EdgeInsets.symmetric(vertical:10),decoration:BoxDecoration(color:selected?gold.withOpacity(.18):panel,borderRadius:BorderRadius.circular(12),border:selected?Border.all(color:gold):null),
-              child:Column(children:[
-                Text(labels[d.weekday-1],style:TextStyle(fontSize:9,color:selected?gold:muted,fontWeight:FontWeight.w600)),
-                const SizedBox(height:5),
-                Text(d.day.toString(),style:TextStyle(fontWeight:FontWeight.bold,color:selected?gold:Colors.white)),
-                const SizedBox(height:4),
-                Container(width:5,height:5,decoration:BoxDecoration(color:count>0?gold:Colors.transparent,shape:BoxShape.circle)),
-              ]),
-            ),
-          )));
-          })),
-          ),
-        );
-      }),
+          itemBuilder:(context,index){
+            final pageDate=day.add(Duration(days:index-_calendarPageIndex));
+            final startDate=pageDate.subtract(const Duration(days:3));
+            return Row(children:List.generate(7,(i){
+              final d=startDate.add(Duration(days:i));
+              final selected=d.year==pageDate.year&&d.month==pageDate.month&&d.day==pageDate.day;
+              final count=appointments.where((a)=>a.date.year==d.year&&a.date.month==d.month&&a.date.day==d.day).length;
+              return Expanded(child:Padding(
+                padding:const EdgeInsets.symmetric(horizontal:2),
+                child:InkWell(
+                  borderRadius:BorderRadius.circular(12),
+                  onTap:(){
+                    final delta=d.difference(pageDate).inDays;
+                    if(delta!=0)_moveCalendar(delta);
+                  },
+                  child:Container(
+                    padding:const EdgeInsets.symmetric(vertical:10),
+                    decoration:BoxDecoration(
+                      color:selected?gold.withOpacity(.18):panel,
+                      borderRadius:BorderRadius.circular(12),
+                      border:selected?Border.all(color:gold):null
+                    ),
+                    child:Column(children:[
+                      Text(const ['SEG','TER','QUA','QUI','SEX','SÁB','DOM'][d.weekday-1],style:TextStyle(fontSize:9,color:selected?gold:muted,fontWeight:FontWeight.w600)),
+                      const SizedBox(height:5),
+                      Text(d.day.toString(),style:TextStyle(fontWeight:FontWeight.bold,color:selected?gold:Colors.white)),
+                      const SizedBox(height:4),
+                      Container(width:5,height:5,decoration:BoxDecoration(color:count>0?gold:Colors.transparent,shape:BoxShape.circle)),
+                    ])
+                  )
+                )
+              ));
+            }));
+          }
+        )
+      ),
       const SizedBox(height:12),
       Text(list.length.toString()+(list.length==1?' atendimento':' atendimentos'),style:const TextStyle(color:muted)),
       const SizedBox(height:12),
