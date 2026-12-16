@@ -610,7 +610,7 @@ class _AgendaHomeState extends State<AgendaHome> {
   Future<void> delete(Appointment a) async {setState(()=>appointments.removeWhere((e)=>e.id==a.id));await save();await NotificationService.sync(appointments, clients, services);}
 
   @override Widget build(BuildContext context){
-    const titles=['Agenda','Clientes','Serviços','Histórico','Financeiro'];
+    const titles=['Agenda','Clientes','Serviços','Histórico','Financeiro','Pacotes vendidos'];
     return Scaffold(
       appBar:AppBar(title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Aline Massoterapeuta',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text(titles[page],style:const TextStyle(fontSize:12,color:muted))]),
         actions:[
@@ -625,7 +625,7 @@ class _AgendaHomeState extends State<AgendaHome> {
           ),
           if(page==0)IconButton(onPressed:()async{final d=await showDatePicker(context:context,initialDate:day,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)setState(()=>day=d);},icon:const Icon(Icons.calendar_month))
         ]),
-      body:loading?const Center(child:CircularProgressIndicator(color:gold)):IndexedStack(index:page,children:[agenda(),clientsPage(),servicesPage(),historyPage(),financePage()]),
+      body:loading?const Center(child:CircularProgressIndicator(color:gold)):IndexedStack(index:page,children:[agenda(),clientsPage(),servicesPage(),historyPage(),financePage(),packagesPage()]),
       floatingActionButton:page<3?FloatingActionButton(backgroundColor:gold,foregroundColor:dark,onPressed:page==0?addAppointment:page==1?addClient:addService,child:const Icon(Icons.add)):null,
       bottomNavigationBar:NavigationBar(backgroundColor:panel,selectedIndex:page,indicatorColor:gold.withOpacity(.18),onDestinationSelected:(i)=>setState(()=>page=i),destinations:const[
         NavigationDestination(icon:Icon(Icons.calendar_today_outlined),label:'Agenda'),
@@ -633,6 +633,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         NavigationDestination(icon:Icon(Icons.spa_outlined),label:'Serviços'),
         NavigationDestination(icon:Icon(Icons.history),label:'Histórico'),
         NavigationDestination(icon:Icon(Icons.payments_outlined),label:'Financeiro'),
+        NavigationDestination(icon:Icon(Icons.card_membership_outlined),label:'Pacotes'),
       ]),
     );
   }
@@ -879,6 +880,126 @@ class _AgendaHomeState extends State<AgendaHome> {
       ]),
     ]))),
   ]);
+
+  void showPackageDetails(String packageId) {
+    final sessions = appointments.where((a) => a.pacoteId == packageId).toList()
+      ..sort((a, b) => a.pacoteSession.compareTo(b.pacoteSession));
+    if (sessions.isEmpty) return;
+    final first = sessions.first;
+    final completed = sessions.where((a) => a.done).length;
+    final totalValue = sessions.fold<double>(0, (sum, a) => sum + a.price);
+    final customer = clients.where((c) => c.id == first.clientId);
+    final customerName = customer.isEmpty ? 'Cliente não encontrada' : customer.first.name;
+    final customerPhone = customer.isEmpty ? '' : customer.first.phone;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Row(children: const [
+          Icon(Icons.card_membership, color: gold),
+          SizedBox(width: 9),
+          Expanded(child: Text('Detalhes do pacote')),
+        ]),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('QUEM COMPROU', style: TextStyle(color: gold, fontSize: 11, letterSpacing: 1.2)),
+                const SizedBox(height: 6),
+                Text(customerName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                if (customerPhone.isNotEmpty) Text(customerPhone, style: const TextStyle(color: muted)),
+                const SizedBox(height: 16),
+                Text('Serviço: ${service(first.serviceId)}'),
+                Text('Sessões contratadas: ${first.pacoteTotal}'),
+                Text('Concluídas: $completed'),
+                Text('Restantes: ${(first.pacoteTotal - completed).clamp(0, first.pacoteTotal)}'),
+                Text('Valor total: ${cash(totalValue)}'),
+                const SizedBox(height: 14),
+                const Text('SESSÕES DO PACOTE', style: TextStyle(color: gold, fontSize: 11, letterSpacing: 1.2)),
+                const SizedBox(height: 6),
+                ...sessions.map((a) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(children: [
+                    Icon(a.done ? Icons.check_circle : Icons.radio_button_unchecked, color: a.done ? gold : muted, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('Sessão ${a.pacoteSession} • ${dateText(a.date)} às ${a.time}')),
+                    Text(a.done ? 'Concluída' : 'Pendente', style: TextStyle(color: a.done ? gold : muted, fontSize: 11)),
+                  ]),
+                )),
+              ],
+            ),
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Fechar'))],
+      ),
+    );
+  }
+
+  Widget packagesPage() {
+    final grouped = <String, List<Appointment>>{};
+    for (final appointment in appointments) {
+      if (appointment.pacoteId.isEmpty || appointment.pacoteTotal <= 0) continue;
+      grouped.putIfAbsent(appointment.pacoteId, () => []).add(appointment);
+    }
+    final packages = grouped.entries.toList()
+      ..sort((a, b) => b.value.first.date.compareTo(a.value.first.date));
+    if (packages.isEmpty) {
+      return empty(Icons.card_membership_outlined, 'Nenhum pacote vendido',
+        'Quando um pacote de sessões for cadastrado, ele aparecerá aqui.');
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+      children: [
+        Text('${packages.length} pacote(s) vendido(s)', style: const TextStyle(color: muted)),
+        const SizedBox(height: 12),
+        ...packages.map((entry) {
+          final sessions = entry.value..sort((a, b) => a.pacoteSession.compareTo(b.pacoteSession));
+          final first = sessions.first;
+          final completed = sessions.where((a) => a.done).length;
+          final customer = clients.where((c) => c.id == first.clientId);
+          final customerName = customer.isEmpty ? 'Cliente não encontrada' : customer.first.name;
+          final totalValue = sessions.fold<double>(0, (sum, a) => sum + a.price);
+          final progress = first.pacoteTotal > 0 ? completed / first.pacoteTotal : 0.0;
+          return InkWell(
+            onTap: () => showPackageDetails(entry.key),
+            borderRadius: BorderRadius.circular(17),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 11),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(17), border: Border.all(color: gold.withOpacity(.55))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Icons.card_membership, color: gold),
+                  const SizedBox(width: 9),
+                  const Expanded(child: Text('PACOTE VENDIDO', style: TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1))),
+                  const Icon(Icons.chevron_right, color: muted),
+                ]),
+                const SizedBox(height: 10),
+                Text(customerName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text(service(first.serviceId), style: const TextStyle(color: muted, fontSize: 12)),
+                const SizedBox(height: 12),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  Text('${first.pacoteTotal} sessões contratadas', style: const TextStyle(fontSize: 12)),
+                  Text('${completed}/${first.pacoteTotal} concluídas', style: const TextStyle(color: gold, fontSize: 12)),
+                ]),
+                const SizedBox(height: 7),
+                ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 6, backgroundColor: dark, color: gold)),
+                const SizedBox(height: 9),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  Text('Valor: ${cash(totalValue)}', style: const TextStyle(color: gold, fontWeight: FontWeight.w600)),
+                  const Text('Toque para ver detalhes', style: TextStyle(color: muted, fontSize: 10)),
+                ]),
+              ]),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
   Widget historyPage(){
     final list=appointments.where((a)=>a.done).toList();
     list.sort((a,b){
