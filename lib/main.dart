@@ -238,6 +238,7 @@ class AgendaHome extends StatefulWidget {
 }
 class _AgendaHomeState extends State<AgendaHome> {
   int page=0; bool loading=true; DateTime day=DateTime.now();
+  double _dateSwipeDelta=0;
   String clientSearch = '';
   List<Client> clients=[]; List<Service> services=[]; List<Appointment> appointments=[];
   @override void initState(){super.initState(); load();}
@@ -652,11 +653,16 @@ class _AgendaHomeState extends State<AgendaHome> {
         const labels=['SEG','TER','QUA','QUI','SEX','SÁB','DOM'];
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onHorizontalDragEnd:(details){
-            final velocity=details.primaryVelocity??0;
-            if(velocity.abs()<100)return;
-            setState(()=>day=day.add(Duration(days:velocity<0?1:-1)));
+          onHorizontalDragStart:(_)=>_dateSwipeDelta=0,
+          onHorizontalDragUpdate:(details){
+            _dateSwipeDelta+=details.delta.dx;
+            if(_dateSwipeDelta.abs()>=35){
+              final direction=_dateSwipeDelta<0?1:-1;
+              _dateSwipeDelta=0;
+              setState(()=>day=day.add(Duration(days:direction)));
+            }
           },
+          onHorizontalDragEnd:(_)=>_dateSwipeDelta=0,
           child:Row(children:List.generate(7,(i){
           final d=start.add(Duration(days:i));
           final selected=d.year==day.year&&d.month==day.month&&d.day==day.day;
