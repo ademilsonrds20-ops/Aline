@@ -650,7 +650,14 @@ class _AgendaHomeState extends State<AgendaHome> {
       Builder(builder:(context){
         final start=day.subtract(Duration(days:day.weekday-1));
         const labels=['SEG','TER','QUA','QUI','SEX','SÁB','DOM'];
-        return Row(children:List.generate(7,(i){
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragEnd:(details){
+            final velocity=details.primaryVelocity??0;
+            if(velocity.abs()<100)return;
+            setState(()=>day=day.add(Duration(days:velocity<0?1:-1)));
+          },
+          child:Row(children:List.generate(7,(i){
           final d=start.add(Duration(days:i));
           final selected=d.year==day.year&&d.month==day.month&&d.day==day.day;
           final count=appointments.where((a)=>a.date.year==d.year&&a.date.month==d.month&&a.date.day==d.day).length;
@@ -667,7 +674,8 @@ class _AgendaHomeState extends State<AgendaHome> {
               ]),
             ),
           )));
-        }));
+          })),
+        );
       }),
       const SizedBox(height:12),
       Text(list.length.toString()+(list.length==1?' atendimento':' atendimentos'),style:const TextStyle(color:muted)),
