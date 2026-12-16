@@ -169,6 +169,13 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Mostrar SHA-1 da assinatura Android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ALINE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ALINE_KEY_ALIAS }}
+        run: |
+          keytool -list -v -keystore android/app/upload-keystore.jks -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" | grep -E 'SHA1:'
+
       - name: Instalar dependências
         run: flutter pub get
 
