@@ -12,7 +12,12 @@
           "package_name": "com.aline.agenda.agenda_aline"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "361465624105-9esnf7hbul15bvgbil84b82t2tmbm9hs.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDTwUl_NLWs3JRmBSpk-y-eDeWI9tqCoag"
@@ -20,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "361465624105-9esnf7hbul15bvgbil84b82t2tmbm9hs.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
