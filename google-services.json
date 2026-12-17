@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "361465624105",
+    "project_id": "agenda-aline-8f108",
+    "storage_bucket": "agenda-aline-8f108.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:361465624105:android:26f2e2c26ef83a0b044e38",
+        "android_client_info": {
+          "package_name": "com.aline.agenda.agenda_aline"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDTwUl_NLWs3JRmBSpk-y-eDeWI9tqCoag"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
