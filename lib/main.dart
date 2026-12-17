@@ -702,7 +702,7 @@ class _AgendaHomeState extends State<AgendaHome> {
               final rawDate = item['createdTime']?.toString();
               final parsedDate = rawDate == null ? null : DateTime.tryParse(rawDate)?.toLocal();
               final label = parsedDate == null ? (item['name']?.toString() ?? 'Backup')
-                : '\${parsedDate.day.toString().padLeft(2, '0')}/\${parsedDate.month.toString().padLeft(2, '0')}/\${parsedDate.year} às \${parsedDate.hour.toString().padLeft(2, '0')}:\${parsedDate.minute.toString().padLeft(2, '0')}';
+                : '${parsedDate.day.toString().padLeft(2, '0')}/${parsedDate.month.toString().padLeft(2, '0')}/${parsedDate.year} às ${parsedDate.hour.toString().padLeft(2, '0')}:${parsedDate.minute.toString().padLeft(2, '0')}';
               return ListTile(
                 leading: const Icon(Icons.cloud_download_outlined),
                 title: Text(label),
@@ -737,7 +737,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Substituir dados deste celular?'),
-          content: Text('O backup contém \${restoredClients.length} clientes, \${restoredServices.length} serviços e \${restoredAppointments.length} agendamentos. Os dados atuais deste celular serão substituídos. Esta ação não pode ser desfeita.'),
+          content: Text('O backup contém ${restoredClients.length} clientes, ${restoredServices.length} serviços e ${restoredAppointments.length} agendamentos. Os dados atuais deste celular serão substituídos. Esta ação não pode ser desfeita.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
             FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Restaurar backup')),
@@ -765,7 +765,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         title: const Text('Backup na nuvem'),
         content: Text(GoogleDriveBackup.instance.accountEmail == null
           ? 'Conecte sua conta Google para guardar uma cópia protegida dos dados.'
-          : 'Conta conectada: \${GoogleDriveBackup.instance.accountEmail}'),
+          : 'Conta conectada: ${GoogleDriveBackup.instance.accountEmail}'),
         actions: [
           TextButton(onPressed: () { Navigator.pop(dialogContext); _connectDrive(); }, child: const Text('Conectar Google')),
           TextButton(onPressed: () { Navigator.pop(dialogContext); _restoreDriveBackup(); }, child: const Text('Restaurar')),
