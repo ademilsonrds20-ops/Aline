@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'backup_crypto.dart';
+import 'google_drive_backup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
@@ -622,6 +624,156 @@ class _AgendaHomeState extends State<AgendaHome> {
 
   Future<void> toggle(Appointment a) async {setState(()=>a.done=!a.done);await save();await NotificationService.sync(appointments, clients, services);}
   Future<void> delete(Appointment a) async {setState(()=>appointments.removeWhere((e)=>e.id==a.id));await save();await NotificationService.sync(appointments, clients, services);}
+
+  Future<String?> _askBackupPassword({required bool confirm}) async {
+    final passwordController = TextEditingController();
+    final confirmController = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(confirm ? 'Proteger backup' : 'Restaurar backup'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: passwordController, obscureText: true, autofocus: true,
+            decoration: const InputDecoration(labelText: 'Senha do backup', helperText: 'Use pelo menos 8 caracteres.')),
+          if (confirm) TextField(controller: confirmController, obscureText: true,
+            decoration: const InputDecoration(labelText: 'Confirme a senha')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+          FilledButton(onPressed: () {
+            final password = passwordController.text;
+            if (password.length < 8) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('A senha precisa ter pelo menos 8 caracteres.')));
+              return;
+            }
+            if (confirm && password != confirmController.text) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('As senhas não conferem.')));
+              return;
+            }
+            Navigator.pop(dialogContext, password);
+          }, child: const Text('Continuar')),
+        ],
+      ),
+    );
+    passwordController.dispose();
+    confirmController.dispose();
+    return result;
+  }
+
+  Future<void> _connectDrive() async {
+    try {
+      final email = await GoogleDriveBackup.instance.signIn();
+      if (mounted) msg('Google Drive conectado: $email');
+    } catch (error) {
+      if (mounted) msg('Não foi possível conectar ao Google: $error');
+    }
+  }
+
+  Future<void> _createDriveBackup() async {
+    try {
+      if (!GoogleDriveBackup.instance.isSignedIn) await GoogleDriveBackup.instance.signIn();
+      final password = await _askBackupPassword(confirm: true);
+      if (password == null) return;
+      final snapshot = <String, dynamic>{
+        'clients': clients.map((item) => item.json()).toList(),
+        'services': services.map((item) => item.json()).toList(),
+        'appointments': appointments.map((item) => item.json()).toList(),
+      };
+      final encrypted = await BackupCrypto.encrypt(data: snapshot, password: password);
+      await GoogleDriveBackup.instance.uploadBackup(jsonEncode(encrypted));
+      if (mounted) msg('Backup protegido salvo no Google Drive.');
+    } catch (error) {
+      if (mounted) msg('Falha ao criar backup: $error');
+    }
+  }
+
+  Future<void> _restoreDriveBackup() async {
+    try {
+      if (!GoogleDriveBackup.instance.isSignedIn) await GoogleDriveBackup.instance.signIn();
+      final backups = await GoogleDriveBackup.instance.listBackups();
+      if (!mounted) return;
+      if (backups.isEmpty) { msg('Não há backups nesta conta Google.'); return; }
+      final selected = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Escolher backup'),
+          content: SizedBox(width: double.maxFinite, child: ListView(shrinkWrap: true,
+            children: backups.map((item) {
+              final rawDate = item['createdTime']?.toString();
+              final parsedDate = rawDate == null ? null : DateTime.tryParse(rawDate)?.toLocal();
+              final label = parsedDate == null ? (item['name']?.toString() ?? 'Backup')
+                : '\${parsedDate.day.toString().padLeft(2, '0')}/\${parsedDate.month.toString().padLeft(2, '0')}/\${parsedDate.year} às \${parsedDate.hour.toString().padLeft(2, '0')}:\${parsedDate.minute.toString().padLeft(2, '0')}';
+              return ListTile(
+                leading: const Icon(Icons.cloud_download_outlined),
+                title: Text(label),
+                subtitle: Text(item['name']?.toString() ?? ''),
+                onTap: () => Navigator.pop(dialogContext, item),
+              );
+            }).toList(),
+          )),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar'))],
+        ),
+      );
+      if (selected == null) return;
+      final password = await _askBackupPassword(confirm: false);
+      if (password == null) return;
+      final fileId = selected['id']?.toString();
+      if (fileId == null || fileId.isEmpty) throw Exception('Identificação do backup inválida.');
+      final encryptedJson = await GoogleDriveBackup.instance.downloadBackup(fileId);
+      final encrypted = jsonDecode(encryptedJson);
+      if (encrypted is! Map) throw const FormatException('Arquivo de backup inválido.');
+      final data = await BackupCrypto.decrypt(backup: Map<String, dynamic>.from(encrypted), password: password);
+      final rawClients = data['clients'];
+      final rawServices = data['services'];
+      final rawAppointments = data['appointments'];
+      if (rawClients is! List || rawServices is! List || rawAppointments is! List) {
+        throw const FormatException('O backup não contém todos os dados necessários.');
+      }
+      final restoredClients = rawClients.map((item) => Client.from(Map<String, dynamic>.from(item as Map))).toList();
+      final restoredServices = rawServices.map((item) => Service.from(Map<String, dynamic>.from(item as Map))).toList();
+      final restoredAppointments = rawAppointments.map((item) => Appointment.from(Map<String, dynamic>.from(item as Map))).toList();
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Substituir dados deste celular?'),
+          content: Text('O backup contém \${restoredClients.length} clientes, \${restoredServices.length} serviços e \${restoredAppointments.length} agendamentos. Os dados atuais deste celular serão substituídos. Esta ação não pode ser desfeita.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Restaurar backup')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      setState(() {
+        clients = restoredClients;
+        services = restoredServices;
+        appointments = restoredAppointments;
+      });
+      await save();
+      await NotificationService.sync(appointments, clients, services);
+      if (mounted) msg('Backup restaurado com sucesso.');
+    } catch (error) {
+      if (mounted) msg('Falha ao restaurar backup: $error');
+    }
+  }
+
+  Future<void> _showBackupOptions() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Backup na nuvem'),
+        content: Text(GoogleDriveBackup.instance.accountEmail == null
+          ? 'Conecte sua conta Google para guardar uma cópia protegida dos dados.'
+          : 'Conta conectada: \${GoogleDriveBackup.instance.accountEmail}'),
+        actions: [
+          TextButton(onPressed: () { Navigator.pop(dialogContext); _connectDrive(); }, child: const Text('Conectar Google')),
+          TextButton(onPressed: () { Navigator.pop(dialogContext); _restoreDriveBackup(); }, child: const Text('Restaurar')),
+          FilledButton(onPressed: () { Navigator.pop(dialogContext); _createDriveBackup(); }, child: const Text('Fazer backup')),
+        ],
+      ),
+    );
+  }
 
   @override Widget build(BuildContext context){
     const titles=['Agenda','Clientes','Serviços','Histórico','Financeiro','Pacotes vendidos'];
