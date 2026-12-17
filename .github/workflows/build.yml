@@ -26,23 +26,16 @@ jobs:
           cp google-services.json android/app/google-services.json
           python3 - <<'PY'
           from pathlib import Path
+          nl = chr(10)
           root = Path("android/build.gradle.kts")
           s = root.read_text()
           if "com.google.gms.google-services" not in s:
-              s = s.replace(
-                  "plugins {",
-                  'plugins {\n    id("com.google.gms.google-services") version "4.6.0" apply false',
-                  1
-              )
+              s = s.replace("plugins {", "plugins {" + nl + '    id("com.google.gms.google-services") version "4.6.0" apply false', 1)
               root.write_text(s)
           app = Path("android/app/build.gradle.kts")
           s = app.read_text()
           if 'id("com.google.gms.google-services")' not in s:
-              s = s.replace(
-                  "plugins {",
-                  'plugins {\n    id("com.google.gms.google-services")',
-                  1
-              )
+              s = s.replace("plugins {", "plugins {" + nl + '    id("com.google.gms.google-services")', 1)
               app.write_text(s)
           PY
 
@@ -50,18 +43,15 @@ jobs:
         run: |
           mkdir -p android/app
           cat > android/app/proguard-rules.pro <<'EOF'
-          # Preserva metadados genéricos exigidos pelo Gson usado nas notificações.
           -keepattributes Signature
           -keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
           -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
           EOF
-          # Compatibilidade adicional com o modo completo do R8 em builds Android.
           if ! grep -q '^android.enableR8.fullMode=' android/gradle.properties; then
             echo 'android.enableR8.fullMode=false' >> android/gradle.properties
           fi
           cat >> android/app/build.gradle.kts <<'EOF'
 
-          // Regras necessárias para manter os metadados usados pelo Gson.
           android {
               buildTypes {
                   getByName("release") {
@@ -101,7 +91,6 @@ jobs:
           p.write_text(s)
           PY
 
-
       - name: Ativar compatibilidade das notificações
         run: |
           python3 - <<'PY'
@@ -110,26 +99,18 @@ jobs:
           s = p.read_text()
           if "isCoreLibraryDesugaringEnabled = true" not in s:
               if "compileOptions {" in s:
-                  s = s.replace(
-                      "compileOptions {",
-                      "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
-                      1
-                  )
+                  s = s.replace("compileOptions {", "compileOptions {" + chr(10) + "        isCoreLibraryDesugaringEnabled = true", 1)
               else:
-                  s = s.replace(
-                      "android {",
-                      """android {
+                  s = s.replace("android {", """android {
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
                   isCoreLibraryDesugaringEnabled = true
               }
-          """,
-                      1
-                  )
+          """, 1)
           if "desugar_jdk_libs" not in s:
               s += '''
-          
+
           dependencies {
               coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
           }
