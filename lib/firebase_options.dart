@@ -13,10 +13,10 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDTwUl_NLWs3JRmBSpk-y-eDeWI9tqCoag',
-    appId: '1:361465624105:android:26f2e2c26ef83a0b044e38',
-    messagingSenderId: '361465624105',
-    projectId: 'agenda-aline-8f108',
-    storageBucket: 'agenda-aline-8f108.firebasestorage.app',
+    apiKey: 'AIzaSyCCnDWmBInw2oU6Jw6jnzVWlWcfxdFDD0A',
+    appId: '1:675360982201:android:eb78e2afcc7a11bc8ac768',
+    messagingSenderId: '675360982201',
+    projectId: 'agenda-aline-9dd67',
+    storageBucket: 'agenda-aline-9dd67.firebasestorage.app',
   );
 }
