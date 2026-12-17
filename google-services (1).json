@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "675360982201",
+    "project_id": "agenda-aline-9dd67",
+    "storage_bucket": "agenda-aline-9dd67.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:675360982201:android:eb78e2afcc7a11bc8ac768",
+        "android_client_info": {
+          "package_name": "com.aline.agenda.agenda_aline"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "675360982201-kqupiedb7tp6f2n1cadtd9jj52tpcful.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aline.agenda.agenda_aline",
+            "certificate_hash": "985a178b3fc3bc374e41f3be375573af521c4135"
+          }
+        },
+        {
+          "client_id": "675360982201-imucdsfc4bmo8jc670hcasn0soktmp59.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCCnDWmBInw2oU6Jw6jnzVWlWcfxdFDD0A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "675360982201-imucdsfc4bmo8jc670hcasn0soktmp59.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
