@@ -38,6 +38,7 @@ class FirestoreInitialMigration {
     required List<Map<String, dynamic>> clients,
     required List<Map<String, dynamic>> services,
     required List<Map<String, dynamic>> appointments,
+    required String deviceId,
   }) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
@@ -57,6 +58,13 @@ class FirestoreInitialMigration {
     if (status == 'completed') return;
 
     final migratingAlready = status == 'in_progress';
+
+    if (migratingAlready && metadata?['migrationDeviceId'] != deviceId) {
+      throw StateError(
+        'A migração inicial foi iniciada em outro celular. '
+        'Use o celular principal para concluir essa etapa.',
+      );
+    }
 
     if (!migratingAlready) {
       final remoteSnapshots = await Future.wait([
@@ -80,6 +88,7 @@ class FirestoreInitialMigration {
         'migrationStatus': 'in_progress',
         'startedAt': FieldValue.serverTimestamp(),
         'source': 'local_shared_preferences',
+        'migrationDeviceId': deviceId,
       });
     }
 
