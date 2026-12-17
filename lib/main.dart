@@ -780,6 +780,7 @@ class _AgendaHomeState extends State<AgendaHome> {
     return Scaffold(
       appBar:AppBar(title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Aline Massoterapeuta',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text(titles[page],style:const TextStyle(fontSize:12,color:muted))]),
         actions:[
+          IconButton(onPressed:_showBackupOptions,tooltip:'Backup na nuvem',icon:const Icon(Icons.cloud_sync_outlined)),
           if(page==0)IconButton(onPressed:()async{final d=await showDatePicker(context:context,initialDate:day,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)setState(()=>day=d);},icon:const Icon(Icons.calendar_month))
         ]),
       body:loading?const Center(child:CircularProgressIndicator(color:gold)):IndexedStack(index:page,children:[agenda(),clientsPage(),servicesPage(),historyPage(),financePage(),packagesPage()]),
