@@ -3,6 +3,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'backup_crypto.dart';
 import 'google_drive_backup.dart';
+import 'firestore_initial_migration.dart';
+import 'firestore_sync_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
@@ -261,11 +263,119 @@ class _AgendaHomeState extends State<AgendaHome> {
     await NotificationService.requestPermission();
     await NotificationService.sync(appointments, clients, services);
   }
+  List<Map<String, dynamic>> _readSyncBaseline(
+    SharedPreferences prefs,
+    String key,
+  ) {
+    try {
+      final decoded = jsonDecode(prefs.getString(key) ?? '[]') as List;
+      return decoded
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+    } catch (_) {
+      return <Map<String, dynamic>>[];
+    }
+  }
+
   Future<void> save() async {
-    final p=await SharedPreferences.getInstance();
-    await p.setString('clients',jsonEncode(clients.map((e)=>e.json()).toList()));
-    await p.setString('services',jsonEncode(services.map((e)=>e.json()).toList()));
-    await p.setString('appointments',jsonEncode(appointments.map((e)=>e.json()).toList()));
+    final p = await SharedPreferences.getInstance();
+    final currentClients = clients.map((e) => e.json()).toList();
+    final currentServices = services.map((e) => e.json()).toList();
+    final currentAppointments = appointments.map((e) => e.json()).toList();
+
+    final oldClients = _readSyncBaseline(p, 'cloud_baseline_clients');
+    final oldServices = _readSyncBaseline(p, 'cloud_baseline_services');
+    final oldAppointments = _readSyncBaseline(p, 'cloud_baseline_appointments');
+
+    await p.setString('clients', jsonEncode(currentClients));
+    await p.setString('services', jsonEncode(currentServices));
+    await p.setString('appointments', jsonEncode(currentAppointments));
+
+    if (FirestoreSyncService.instance.isActive) {
+      try {
+        await FirestoreSyncService.instance.syncChanges(
+          collection: 'clients',
+          previous: oldClients,
+          current: currentClients,
+        );
+        await FirestoreSyncService.instance.syncChanges(
+          collection: 'services',
+          previous: oldServices,
+          current: currentServices,
+        );
+        await FirestoreSyncService.instance.syncChanges(
+          collection: 'appointments',
+          previous: oldAppointments,
+          current: currentAppointments,
+        );
+        await p.setString('cloud_baseline_clients', jsonEncode(currentClients));
+        await p.setString('cloud_baseline_services', jsonEncode(currentServices));
+        await p.setString('cloud_baseline_appointments', jsonEncode(currentAppointments));
+      } catch (error) {
+        // Mantém o último estado confirmado para tentar novamente no próximo save.
+        if (mounted) msg('Dados salvos neste celular. A sincronização será tentada novamente: $error');
+      }
+    }
+  }
+
+  Future<void> _applyRemoteCollection(
+    String collection,
+    List<Map<String, dynamic>> records,
+  ) async {
+    final p = await SharedPreferences.getInstance();
+    final encoded = jsonEncode(records);
+    switch (collection) {
+      case 'clients':
+        clients = records.map((item) => Client.from(item)).toList();
+        await p.setString('clients', encoded);
+        await p.setString('cloud_baseline_clients', encoded);
+        break;
+      case 'services':
+        services = records.map((item) => Service.from(item)).toList();
+        await p.setString('services', encoded);
+        await p.setString('cloud_baseline_services', encoded);
+        break;
+      case 'appointments':
+        appointments = records.map((item) => Appointment.from(item)).toList();
+        await p.setString('appointments', encoded);
+        await p.setString('cloud_baseline_appointments', encoded);
+        await NotificationService.sync(appointments, clients, services);
+        break;
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<String> _syncDeviceId() async {
+    final p = await SharedPreferences.getInstance();
+    var id = p.getString('agenda_sync_device_id');
+    if (id == null || id.isEmpty) {
+      id = DateTime.now().microsecondsSinceEpoch.toString();
+      await p.setString('agenda_sync_device_id', id);
+    }
+    return id;
+  }
+
+  Future<void> _activateCloudSync() async {
+    try {
+      final deviceId = await _syncDeviceId();
+      await FirestoreInitialMigration.instance.migrateIfCloudIsEmpty(
+        clients: clients.map((item) => item.json()).toList(),
+        services: services.map((item) => item.json()).toList(),
+        appointments: appointments.map((item) => item.json()).toList(),
+        deviceId: deviceId,
+      );
+      final p = await SharedPreferences.getInstance();
+      // Guarda uma referência local para detectar alterações e exclusões futuras.
+      await p.setString('cloud_baseline_clients', jsonEncode(clients.map((e) => e.json()).toList()));
+      await p.setString('cloud_baseline_services', jsonEncode(services.map((e) => e.json()).toList()));
+      await p.setString('cloud_baseline_appointments', jsonEncode(appointments.map((e) => e.json()).toList()));
+      await FirestoreSyncService.instance.start(
+        onRemoteCollection: _applyRemoteCollection,
+      );
+      if (mounted) msg('Sincronização com a nuvem ativada.');
+    } catch (error) {
+      if (mounted) msg('Não foi possível ativar a sincronização: $error');
+    }
   }
   String cash(double n)=>'R\$ '+n.toStringAsFixed(2).replaceAll('.',',');
   String dateText(DateTime d)=>d.day.toString().padLeft(2,'0')+'/'+d.month.toString().padLeft(2,'0')+'/'+d.year.toString();
@@ -666,7 +776,8 @@ class _AgendaHomeState extends State<AgendaHome> {
   Future<void> _connectDrive() async {
     try {
       final email = await GoogleDriveBackup.instance.signIn();
-      if (mounted) msg('Google Drive conectado: $email');
+      if (mounted) msg('Google conectado: $email. Preparando sincronização...');
+      await _activateCloudSync();
     } catch (error) {
       if (mounted) msg('Não foi possível conectar ao Google: $error');
     }
