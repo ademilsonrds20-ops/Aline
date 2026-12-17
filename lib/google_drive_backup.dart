@@ -53,8 +53,7 @@ class GoogleDriveBackup {
   Future<String> _token() async {
     await _initialize();
 
-    final GoogleSignInAccount? account =
-        _account ?? _googleSignIn.currentUser;
+    final GoogleSignInAccount? account = _account;
     if (account == null) {
       throw Exception('Conecte uma conta Google antes de continuar.');
     }
