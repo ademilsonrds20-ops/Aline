@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 
@@ -24,7 +25,8 @@ class BackupCrypto {
   }) async {
     _validatePassword(password);
 
-    final salt = _kdf.newNonce();
+    final random = Random.secure();
+    final salt = List<int>.generate(16, (_) => random.nextInt(256));
     final key = await _kdf.deriveKey(
       secretKey: SecretKey(utf8.encode(password)),
       nonce: salt,
