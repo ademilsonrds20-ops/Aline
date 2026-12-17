@@ -12,7 +12,7 @@ class GoogleDriveBackup {
   static final GoogleDriveBackup instance = GoogleDriveBackup._();
 
   static const String _webClientId =
-      '361465624105-9esnf7hbul15bvgbil84b82t2tmbm9hs.apps.googleusercontent.com';
+      '675360982201-imucdsfc4bmo8jc670hcasn0soktmp59.apps.googleusercontent.com';
   static const List<String> _scopes = <String>[
     'https://www.googleapis.com/auth/drive.appdata',
   ];
