@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
 import 'backup_crypto.dart';
 import 'google_drive_backup.dart';
@@ -262,6 +263,10 @@ class _AgendaHomeState extends State<AgendaHome> {
     if(mounted)setState(()=>loading=false);
     await NotificationService.requestPermission();
     await NotificationService.sync(appointments, clients, services);
+    // Retoma a sincronização automaticamente nas próximas aberturas do app.
+    if (FirebaseAuth.instance.currentUser != null) {
+      await _activateCloudSync();
+    }
   }
   List<Map<String, dynamic>> _readSyncBaseline(
     SharedPreferences prefs,
