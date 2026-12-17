@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
 /// Serviço de autenticação e armazenamento de backups no espaço privado
@@ -42,6 +43,24 @@ class GoogleDriveBackup {
 
     final GoogleSignInAccount account =
         await _googleSignIn.authenticate();
+
+    // Usa a mesma conta Google para autenticar também no Firebase.
+    // O UID do Firebase será a identidade usada para separar os dados
+    // de cada profissional no Firestore.
+    final String? idToken = account.authentication.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw Exception(
+        'O Google não retornou o token de identificação. '
+        'Confira a configuração OAuth do aplicativo no Firebase.',
+      );
+    }
+
+    await FirebaseAuth.instance.signInWithCredential(
+      GoogleAuthProvider.credential(idToken: idToken),
+    );
+
+    // Mantém a autorização do Drive separada, pois ela é necessária
+    // apenas para criar e restaurar os backups.
     final GoogleSignInClientAuthorization authorization =
         await account.authorizationClient.authorizeScopes(_scopes);
 
