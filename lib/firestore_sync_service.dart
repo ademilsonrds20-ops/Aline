@@ -8,6 +8,7 @@ typedef RemoteCollectionHandler = Future<void> Function(
   String collection,
   List<Map<String, dynamic>> records,
 );
+typedef SyncStatusHandler = void Function(bool hasError);
 
 /// Sincronização contínua das três coleções que compõem os dados do app.
 class FirestoreSyncService {
@@ -27,7 +28,10 @@ class FirestoreSyncService {
       _firestore.collection('users').doc(uid).collection(name);
 
   /// Inicia os ouvintes somente depois que a migração inicial foi concluída.
-  Future<void> start({required RemoteCollectionHandler onRemoteCollection}) async {
+  Future<void> start({
+    required RemoteCollectionHandler onRemoteCollection,
+    required SyncStatusHandler onStatus,
+  }) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       throw StateError('Conecte sua conta Google antes de sincronizar.');
@@ -45,7 +49,15 @@ class FirestoreSyncService {
         final records = snapshot.docs
             .map((doc) => <String, dynamic>{...doc.data(), 'id': doc.id})
             .toList();
-        await onRemoteCollection(name, records);
+        try {
+          await onRemoteCollection(name, records);
+          onStatus(false);
+        } catch (_) {
+          onStatus(true);
+          rethrow;
+        }
+      }, onError: (Object error, StackTrace stackTrace) {
+        onStatus(true);
       });
       _subscriptions.add(subscription);
     }
