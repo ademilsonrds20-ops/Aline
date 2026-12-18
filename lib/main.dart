@@ -246,6 +246,8 @@ class AgendaHome extends StatefulWidget {
 }
 class _AgendaHomeState extends State<AgendaHome> {
   int page=0; bool loading=true; DateTime day=DateTime.now();
+  bool _cloudSyncActive=false;
+  bool _cloudSyncHasError=false;
   final PageController _calendarController=PageController(initialPage:10000,viewportFraction:1/7);
   int _calendarPageIndex=10000;
   String clientSearch = '';
@@ -253,6 +255,13 @@ class _AgendaHomeState extends State<AgendaHome> {
   @override void initState(){super.initState(); load();}
   @override void dispose(){_calendarController.dispose();super.dispose();}
   void _moveCalendar(int days){_calendarController.animateToPage(_calendarPageIndex+days,duration:const Duration(milliseconds:280),curve:Curves.easeInOutCubic);}
+  void _goToToday(){
+    final today=DateUtils.dateOnly(DateTime.now());
+    final selected=DateUtils.dateOnly(day);
+    final target=_calendarPageIndex+today.difference(selected).inDays;
+    if(!_calendarController.hasClients){setState(()=>day=today);return;}
+    _calendarController.animateToPage(target,duration:const Duration(milliseconds:280),curve:Curves.easeInOutCubic);
+  }
   Future<void> load() async {
     final p=await SharedPreferences.getInstance();
     try {
@@ -316,8 +325,10 @@ class _AgendaHomeState extends State<AgendaHome> {
         await p.setString('cloud_baseline_clients', jsonEncode(currentClients));
         await p.setString('cloud_baseline_services', jsonEncode(currentServices));
         await p.setString('cloud_baseline_appointments', jsonEncode(currentAppointments));
+        if (mounted) setState((){_cloudSyncActive=true;_cloudSyncHasError=false;});
       } catch (error) {
         // Mantém o último estado confirmado para tentar novamente no próximo save.
+        if (mounted) setState(()=>_cloudSyncHasError=true);
         if (mounted) msg('Dados salvos neste celular. A sincronização será tentada novamente: $error');
       }
     }
@@ -376,9 +387,14 @@ class _AgendaHomeState extends State<AgendaHome> {
       await p.setString('cloud_baseline_appointments', jsonEncode(appointments.map((e) => e.json()).toList()));
       await FirestoreSyncService.instance.start(
         onRemoteCollection: _applyRemoteCollection,
+        onStatus: (hasError) {
+          if (mounted) setState((){_cloudSyncActive=!hasError;_cloudSyncHasError=hasError;});
+        },
       );
+      if (mounted) setState((){_cloudSyncActive=true;_cloudSyncHasError=false;});
       if (mounted) msg('Sincronização com a nuvem ativada.');
     } catch (error) {
+      if (mounted) setState(()=>_cloudSyncHasError=true);
       if (mounted) msg('Não foi possível ativar a sincronização: $error');
     }
   }
@@ -899,7 +915,11 @@ class _AgendaHomeState extends State<AgendaHome> {
     return Scaffold(
       appBar:AppBar(title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Aline Massoterapeuta',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text(titles[page],style:const TextStyle(fontSize:12,color:muted))]),
         actions:[
-          IconButton(onPressed:_showBackupOptions,tooltip:'Backup na nuvem',icon:const Icon(Icons.cloud_sync_outlined)),
+          IconButton(
+            onPressed:_showBackupOptions,
+            tooltip:_cloudSyncHasError?'Erro na sincronização':_cloudSyncActive?'Sincronização ativa':'Nuvem desconectada',
+            icon:Icon(Icons.cloud_sync_outlined,color:_cloudSyncHasError?Colors.redAccent:_cloudSyncActive?Colors.greenAccent:muted),
+          ),
           if(page==0)IconButton(onPressed:()async{final d=await showDatePicker(context:context,initialDate:day,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)setState(()=>day=d);},icon:const Icon(Icons.calendar_month))
         ]),
       body:loading?const Center(child:CircularProgressIndicator(color:gold)):IndexedStack(index:page,children:[agenda(),clientsPage(),servicesPage(),historyPage(),financePage(),packagesPage()]),
@@ -923,10 +943,7 @@ class _AgendaHomeState extends State<AgendaHome> {
       const SizedBox(height:20),
       Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
         const Text('Agenda do dia',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-        TextButton(onPressed:(){
-          final today=DateTime.now();
-          _calendarController.animateToPage(_calendarPageIndex+today.difference(DateTime(day.year,day.month,day.day)).inDays,duration:const Duration(milliseconds:280),curve:Curves.easeInOutCubic);
-        },child:const Text('Hoje'))
+        TextButton(onPressed:_goToToday,child:const Text('Hoje'))
       ]),
       Row(children:[
         IconButton(onPressed:()=>_moveCalendar(-1),icon:const Icon(Icons.chevron_left)),
