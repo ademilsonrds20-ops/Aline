@@ -1,7 +1,7 @@
 name: agenda_aline
 description: Aplicativo de agenda para Aline Massoterapeuta.
 publish_to: "none"
-version: 1.0.0+13
+version: 1.0.0+14
 environment:
   sdk: ">=3.3.0 <4.0.0"
 
@@ -14,6 +14,7 @@ dependencies:
   intl: ^0.20.3
   shared_preferences: ^2.3.2
   flutter_local_notifications: ^17.2.4
+  android_alarm_manager_plus: ^4.0.8
   timezone: ^0.9.4
   cryptography: ^2.9.0
   google_sign_in: 7.2.0
