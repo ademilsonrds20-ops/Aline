@@ -557,6 +557,27 @@ class _AgendaHomeState extends State<AgendaHome> {
     ));
     if(ok==true){setState(()=>services.removeWhere((e)=>e.id==current.id));await save();msg('Serviço excluído.');}
   }
+  String _calculatedEndTime(TimeOfDay start, Service service) {
+    final totalMinutes = start.hour * 60 + start.minute + service.minutes;
+    final endHour = (totalMinutes ~/ 60) % 24;
+    final endMinute = totalMinutes % 60;
+    return '${endHour.toString().padLeft(2, '0')}:${endMinute.toString().padLeft(2, '0')}';
+  }
+
+  String _appointmentEndTime(Appointment appointment) {
+    final matching = services.where((item) => item.id == appointment.serviceId);
+    final duration = matching.isEmpty ? 60 : matching.first.minutes;
+    final parts = appointment.time.split(':');
+    final start = TimeOfDay(
+      hour: int.tryParse(parts.first) ?? 0,
+      minute: parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0,
+    );
+    final totalMinutes = start.hour * 60 + start.minute + duration;
+    final endHour = (totalMinutes ~/ 60) % 24;
+    final endMinute = totalMinutes % 60;
+    return '${endHour.toString().padLeft(2, '0')}:${endMinute.toString().padLeft(2, '0')}';
+  }
+
   bool hasScheduleConflict(DateTime date, String time, Service service, {String? exceptId}) {
     final parts = time.split(':');
     final start = (int.tryParse(parts[0]) ?? 0) * 60 + (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
@@ -589,7 +610,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         const SizedBox(height:12),
         DropdownButtonFormField<Service>(value:selectedService,isExpanded:true,decoration:const InputDecoration(labelText:'Serviço'),items:services.map((e)=>DropdownMenuItem(value:e,child:Text(e.name+' • '+cash(e.price)))).toList(),onChanged:(v){if(v!=null)refresh(()=>selectedService=v);}),
         ListTile(contentPadding:EdgeInsets.zero,title:const Text('Data'),subtitle:Text(dateText(selectedDate)+' • período do pacote'),trailing:const Icon(Icons.calendar_month,color:gold),onTap:()async{final d=await showDatePicker(context:c,initialDate:selectedDate,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)refresh(()=>selectedDate=d);}),
-        if(!pacoteMode) ListTile(contentPadding:EdgeInsets.zero,title:const Text('Horário'),subtitle:Text(selectedTime.format(c)),trailing:const Icon(Icons.schedule,color:gold),onTap:()async{final t=await showTimePicker(context:c,initialTime:selectedTime);if(t!=null)refresh(()=>selectedTime=t);}),
+        if(!pacoteMode) ListTile(contentPadding:EdgeInsets.zero,title:const Text('Horário de início'),subtitle:Text('${selectedTime.format(c)} • Encerramento: ${_calculatedEndTime(selectedTime, selectedService)}'),trailing:const Icon(Icons.schedule,color:gold),onTap:()async{final t=await showTimePicker(context:c,initialTime:selectedTime);if(t!=null)refresh(()=>selectedTime=t);}),
         const Divider(height:24),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Pacote de sessões'),subtitle:const Text('Agendar várias sessões no mesmo mês'),value:pacoteMode,onChanged:(v)=>refresh(()=>pacoteMode=v)),
         if(pacoteMode)...[
@@ -694,7 +715,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         const SizedBox(height:12),
         DropdownButtonFormField<Service>(value:selectedService,isExpanded:true,decoration:const InputDecoration(labelText:'Serviço'),items:services.map((e)=>DropdownMenuItem(value:e,child:Text(e.name+' • '+cash(e.price)))).toList(),onChanged:(v){if(v!=null)refresh(()=>selectedService=v);}),
         ListTile(contentPadding:EdgeInsets.zero,title:const Text('Data'),subtitle:Text(dateText(selectedDate)),trailing:const Icon(Icons.calendar_month,color:gold),onTap:()async{final d=await showDatePicker(context:c,initialDate:selectedDate,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)refresh(()=>selectedDate=d);}),
-        ListTile(contentPadding:EdgeInsets.zero,title:const Text('Horário'),subtitle:Text(selectedTime.format(c)),trailing:const Icon(Icons.schedule,color:gold),onTap:()async{final t=await showTimePicker(context:c,initialTime:selectedTime);if(t!=null)refresh(()=>selectedTime=t);}),
+        ListTile(contentPadding:EdgeInsets.zero,title:const Text('Horário de início'),subtitle:Text('${selectedTime.format(c)} • Encerramento: ${_calculatedEndTime(selectedTime, selectedService)}'),trailing:const Icon(Icons.schedule,color:gold),onTap:()async{final t=await showTimePicker(context:c,initialTime:selectedTime);if(t!=null)refresh(()=>selectedTime=t);}),
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Salvar alterações'))],
     )));
@@ -1021,7 +1042,7 @@ class _AgendaHomeState extends State<AgendaHome> {
       if(list.isEmpty) empty(Icons.event_available,'Dia livre por aqui','Toque no botão + para adicionar um agendamento.')
       else ...list.map((a)=>Container(margin:const EdgeInsets.only(bottom:11),padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFF303239))),child:Row(children:[
         Container(width:4,height:60,decoration:BoxDecoration(color:a.done?Colors.greenAccent:gold,borderRadius:BorderRadius.circular(5))),
-        const SizedBox(width:13),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a.time,style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),const SizedBox(height:5),Text(cash(a.price),style:const TextStyle(color:muted,fontSize:12))]),
+        const SizedBox(width:13),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a.time,style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),const SizedBox(height:3),Text('Até ${_appointmentEndTime(a)}',style:const TextStyle(color:muted,fontSize:11)),const SizedBox(height:5),Text(cash(a.price),style:const TextStyle(color:muted,fontSize:12))]),
         const SizedBox(width:15),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(client(a.clientId),style:const TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:4),Text(service(a.serviceId),style:const TextStyle(color:muted,fontSize:12)),if(a.pacoteTotal>0)Container(
           margin:const EdgeInsets.only(top:6),
           padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
@@ -1271,7 +1292,7 @@ class _AgendaHomeState extends State<AgendaHome> {
                   child: Row(children: [
                     Icon(a.done ? Icons.check_circle : Icons.radio_button_unchecked, color: a.done ? gold : muted, size: 18),
                     const SizedBox(width: 8),
-                    Expanded(child: Text('Sessão ${a.pacoteSession} • ${dateText(a.date)} às ${a.time}')),
+                    Expanded(child: Text('Sessão ${a.pacoteSession} • ${dateText(a.date)} • ${a.time}–${_appointmentEndTime(a)}')),
                     Text(a.done ? 'Concluída' : 'Pendente', style: TextStyle(color: a.done ? gold : muted, fontSize: 11)),
                   ]),
                 )),
@@ -1368,7 +1389,7 @@ class _AgendaHomeState extends State<AgendaHome> {
             Text(client(a.clientId),style:const TextStyle(fontWeight:FontWeight.w600)),
             const SizedBox(height:4),
             Text(service(a.serviceId),style:const TextStyle(color:muted,fontSize:12)),
-            Text(dateText(a.date)+' • '+a.time,style:const TextStyle(color:muted,fontSize:11)),
+            Text(dateText(a.date)+' • '+a.time+'–'+_appointmentEndTime(a),style:const TextStyle(color:muted,fontSize:11)),
           ])),
           Text(cash(a.price),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
         ]),
