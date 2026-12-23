@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -251,11 +252,20 @@ class _AgendaHomeState extends State<AgendaHome> {
   int page=0; bool loading=true; DateTime day=DateTime.now();
   bool _cloudSyncActive=false;
   bool _cloudSyncHasError=false;
+  String _appVersion = 'Carregando...';
   final PageController _calendarController=PageController(initialPage:10000,viewportFraction:1/7);
   int _calendarPageIndex=10000;
   String clientSearch = '';
   List<Client> clients=[]; List<Service> services=[]; List<Appointment> appointments=[];
-  @override void initState(){super.initState(); load();}
+  @override void initState(){super.initState(); load(); _loadAppVersion();}
+  Future<void> _loadAppVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) setState(() => _appVersion = '${info.version}+${info.buildNumber}');
+    } catch (_) {
+      if (mounted) setState(() => _appVersion = 'Indisponível');
+    }
+  }
   @override void dispose(){_calendarController.dispose();super.dispose();}
   void _moveCalendar(int days){_calendarController.animateToPage(_calendarPageIndex+days,duration:const Duration(milliseconds:280),curve:Curves.easeInOutCubic);}
   void _goToToday(){
@@ -947,6 +957,59 @@ class _AgendaHomeState extends State<AgendaHome> {
   @override Widget build(BuildContext context){
     const titles=['Agenda','Clientes','Serviços','Histórico','Financeiro','Pacotes vendidos'];
     return Scaffold(
+      drawer: Drawer(
+        backgroundColor: dark,
+        child: SafeArea(
+          child: Column(
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
+                decoration: const BoxDecoration(
+                  color: panel,
+                  border: Border(bottom: BorderSide(color: Color(0x33C7A878))),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.spa_outlined, color: gold, size: 32),
+                    SizedBox(height: 12),
+                    Text('Aline Massoterapeuta',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    SizedBox(height: 4),
+                    Text('Menu', style: TextStyle(color: muted, fontSize: 12)),
+                  ],
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.payments_outlined, color: gold),
+                title: const Text('Financeiro'),
+                selected: page == 4,
+                selectedTileColor: gold.withOpacity(.12),
+                onTap: () {
+                  Navigator.pop(context);
+                  setState(() => page = 4);
+                },
+              ),
+              const Spacer(),
+              const Divider(color: Color(0x33FFFFFF), height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline, color: muted, size: 17),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text('Versão $_appVersion',
+                        style: const TextStyle(color: muted, fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
       appBar:AppBar(title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Aline Massoterapeuta',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text(titles[page],style:const TextStyle(fontSize:12,color:muted))]),
         actions:[
           IconButton(
@@ -958,14 +1021,19 @@ class _AgendaHomeState extends State<AgendaHome> {
         ]),
       body:loading?const Center(child:CircularProgressIndicator(color:gold)):IndexedStack(index:page,children:[agenda(),clientsPage(),servicesPage(),historyPage(),financePage(),packagesPage()]),
       floatingActionButton:page<3?FloatingActionButton(backgroundColor:gold,foregroundColor:dark,onPressed:page==0?addAppointment:page==1?addClient:addService,child:const Icon(Icons.add)):null,
-      bottomNavigationBar:NavigationBar(backgroundColor:panel,selectedIndex:page,indicatorColor:gold.withOpacity(.18),onDestinationSelected:(i)=>setState(()=>page=i),destinations:const[
-        NavigationDestination(icon:Icon(Icons.calendar_today_outlined),label:'Agenda'),
-        NavigationDestination(icon:Icon(Icons.people_outline),label:'Clientes'),
-        NavigationDestination(icon:Icon(Icons.spa_outlined),label:'Serviços'),
-        NavigationDestination(icon:Icon(Icons.history),label:'Histórico'),
-        NavigationDestination(icon:Icon(Icons.payments_outlined),label:'Financeiro'),
-        NavigationDestination(icon:Icon(Icons.card_membership_outlined),label:'Pacotes'),
-      ]),
+      bottomNavigationBar:page == 4 ? null : NavigationBar(
+        backgroundColor:panel,
+        selectedIndex:page == 5 ? 4 : page,
+        indicatorColor:gold.withOpacity(.18),
+        onDestinationSelected:(i)=>setState(()=>page=i == 4 ? 5 : i),
+        destinations:const[
+          NavigationDestination(icon:Icon(Icons.calendar_today_outlined),label:'Agenda'),
+          NavigationDestination(icon:Icon(Icons.people_outline),label:'Clientes'),
+          NavigationDestination(icon:Icon(Icons.spa_outlined),label:'Serviços'),
+          NavigationDestination(icon:Icon(Icons.history),label:'Histórico'),
+          NavigationDestination(icon:Icon(Icons.card_membership_outlined),label:'Pacotes'),
+        ],
+      ),
     );
   }
 
