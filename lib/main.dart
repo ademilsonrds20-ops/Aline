@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
+import 'auto_completion_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
@@ -18,6 +20,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await NotificationService.initialize();
+  await AndroidAlarmManager.initialize();
   runApp(const AgendaApp());
 }
 
@@ -272,6 +275,10 @@ class _AgendaHomeState extends State<AgendaHome> {
     if(mounted)setState(()=>loading=false);
     await NotificationService.requestPermission();
     await NotificationService.sync(appointments, clients, services);
+    await AutoCompletionService.sync(
+      appointments.map((item) => item.json()).toList(),
+      services.map((item) => item.json()).toList(),
+    );
     // Retoma a sincronização automaticamente nas próximas aberturas do app.
     if (FirebaseAuth.instance.currentUser != null) {
       await _activateCloudSync();
@@ -304,6 +311,7 @@ class _AgendaHomeState extends State<AgendaHome> {
     await p.setString('clients', jsonEncode(currentClients));
     await p.setString('services', jsonEncode(currentServices));
     await p.setString('appointments', jsonEncode(currentAppointments));
+    await AutoCompletionService.sync(currentAppointments, currentServices);
 
     if (FirestoreSyncService.instance.isActive) {
       try {
@@ -356,6 +364,10 @@ class _AgendaHomeState extends State<AgendaHome> {
         await p.setString('appointments', encoded);
         await p.setString('cloud_baseline_appointments', encoded);
         await NotificationService.sync(appointments, clients, services);
+        await AutoCompletionService.sync(
+          appointments.map((item) => item.json()).toList(),
+          services.map((item) => item.json()).toList(),
+        );
         break;
     }
     if (mounted) setState(() {});
@@ -380,6 +392,7 @@ class _AgendaHomeState extends State<AgendaHome> {
         appointments: appointments.map((item) => item.json()).toList(),
         deviceId: deviceId,
       );
+      await AutoCompletionService.flushPending();
       final p = await SharedPreferences.getInstance();
       // Guarda uma referência local para detectar alterações e exclusões futuras.
       await p.setString('cloud_baseline_clients', jsonEncode(clients.map((e) => e.json()).toList()));
